@@ -1,0 +1,38 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{userId} {
+      // Próprio documento: acesso total
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow read, update, delete: if request.auth != null && request.auth.uid == userId;
+
+      // Coach cria perfil de athlete (com ou sem conta Auth)
+      allow create: if request.auth != null
+        && request.resource.data.accountType == 'athlete'
+        && request.resource.data.coachId == request.auth.uid;
+
+      // Coach lê e atualiza athletes que lhe pertencem
+      allow read, update: if request.auth != null
+        && resource.data.coachId == request.auth.uid;
+    }
+
+    match /groups/{groupId} {
+      allow create: if request.auth != null
+        && request.resource.data.coachId == request.auth.uid;
+
+      allow read, update, delete: if request.auth != null
+        && resource.data.coachId == request.auth.uid;
+    }
+
+    // Resultados do cronómetro (log de treino + tempos do grupo)
+    match /trainingSessions/{sessionId} {
+      allow create: if request.auth != null
+        && request.resource.data.coachId == request.auth.uid;
+
+      allow read, update, delete: if request.auth != null
+        && resource.data.coachId == request.auth.uid;
+    }
+  }
+}

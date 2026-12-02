@@ -1,0 +1,337 @@
+package com.splashcontroll.v2.navigation
+
+import android.net.Uri
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.splashcontroll.v2.data.AppPreferencesStore
+import com.splashcontroll.v2.data.SplashViewModel
+import com.splashcontroll.v2.ui.screens.*
+import com.splashcontroll.v2.ui.theme.SplashTheme
+
+object RoutesV2 {
+    const val SPLASH = "splash"
+    const val LOGIN = "login"
+    const val REGISTER = "register"
+    const val EMAIL_VERIFICATION = "email_verification/{email}"
+    const val FORGOT_PASSWORD = "forgot_password"
+    const val MFA_VERIFY = "mfa_verify/{email}"
+    const val MFA_SETUP = "mfa_setup"
+    const val CHANGE_PASSWORD = "change_password"
+    const val HOME = "home"
+    const val PROFILE = "profile"
+    const val TEAM_SHARE = "team_share"
+    const val CREATE_ATHLETE = "create_athlete"
+    const val CREATE_GROUP = "create_group?groupId={groupId}"
+    const val COMPARE_ATHLETES = "compare_athletes"
+    const val ATHLETE_DETAILS = "athlete_details/{athleteId}?tab={tab}&style={style}&meters={meters}"
+
+    fun emailVerification(email: String) = "email_verification/${Uri.encode(email)}"
+    fun mfaVerify(email: String) = "mfa_verify/${Uri.encode(email)}"
+    fun editGroup(groupId: String) = "create_group?groupId=${Uri.encode(groupId)}"
+    fun athleteDetails(athleteId: String, tab: Int = 0, style: String = "", meters: Int = 0) =
+        "athlete_details/${Uri.encode(athleteId)}?tab=$tab&style=${Uri.encode(style)}&meters=$meters"
+}
+
+@Composable
+fun NavGraphV2() {
+    val navController = rememberNavController()
+    val viewModel: SplashViewModel = viewModel()
+    val uiState by viewModel.uiState.collectAsState()
+    val prefs by AppPreferencesStore.prefs.collectAsState()
+
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var showGroupsInAthletesTab by rememberSaveable { mutableStateOf(false) }
+    var showPaceCalculator by remember { mutableStateOf(false) }
+
+    AppUpdateAutoCheckerV2()
+
+    if (showPaceCalculator) {
+        PaceCalculatorSheet(
+            initialPoolMeters = prefs.defaultPoolMeters,
+            onDismiss = { showPaceCalculator = false }
+        )
+    }
+
+    NavHost(navController = navController, startDestination = RoutesV2.SPLASH) {
+        composable(RoutesV2.SPLASH) {
+            SplashV2Screen(
+                onFinished = {
+                    val dest = if (viewModel.currentUser != null) RoutesV2.HOME else RoutesV2.LOGIN
+                    navController.navigate(dest) {
+                        popUpTo(RoutesV2.SPLASH) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(RoutesV2.LOGIN) {
+            LoginV2Screen(
+                viewModel = viewModel,
+                onNavigateToRegister = { navController.navigate(RoutesV2.REGISTER) },
+                onNavigateToHome = {
+                    navController.navigate(RoutesV2.HOME) { popUpTo(RoutesV2.LOGIN) { inclusive = true } }
+                },
+                onNavigateToEmailVerification = { email -> navController.navigate(RoutesV2.emailVerification(email)) },
+                onNavigateToMfaVerify = { email -> navController.navigate(RoutesV2.mfaVerify(email)) },
+                onNavigateToForgotPassword = { navController.navigate(RoutesV2.FORGOT_PASSWORD) }
+            )
+        }
+
+        composable(RoutesV2.REGISTER) {
+            RegisterV2Screen(
+                viewModel = viewModel,
+                onNavigateToEmailVerification = { email ->
+                    navController.navigate(RoutesV2.emailVerification(email)) {
+                        popUpTo(RoutesV2.REGISTER) { inclusive = true }
+                    }
+                },
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = RoutesV2.EMAIL_VERIFICATION,
+            arguments = listOf(navArgument("email") { type = NavType.StringType })
+        ) { back ->
+            EmailVerificationV2Screen(
+                email = back.arguments?.getString("email").orEmpty(),
+                viewModel = viewModel,
+                onNavigateToLogin = {
+                    navController.navigate(RoutesV2.LOGIN) { popUpTo(0) { inclusive = true } }
+                }
+            )
+        }
+
+        composable(RoutesV2.FORGOT_PASSWORD) {
+            ForgotPasswordV2Screen(viewModel = viewModel, onBack = { navController.popBackStack() })
+        }
+
+        composable(
+            route = RoutesV2.MFA_VERIFY,
+            arguments = listOf(navArgument("email") { type = NavType.StringType })
+        ) { back ->
+            MfaVerifyV2Screen(
+                email = back.arguments?.getString("email").orEmpty(),
+                viewModel = viewModel,
+                onNavigateToHome = {
+                    navController.navigate(RoutesV2.HOME) { popUpTo(0) { inclusive = true } }
+                },
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(RoutesV2.MFA_SETUP) {
+            MfaSetupV2Screen(viewModel = viewModel, onBack = { navController.popBackStack() })
+        }
+
+        composable(RoutesV2.CHANGE_PASSWORD) {
+            ChangePasswordV2Screen(viewModel = viewModel, onBack = { navController.popBackStack() })
+        }
+
+        composable(RoutesV2.PROFILE) {
+            ProfileV2Screen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                onNavigateToChangePassword = { navController.navigate(RoutesV2.CHANGE_PASSWORD) },
+                onNavigateToMfaSetup = { navController.navigate(RoutesV2.MFA_SETUP) }
+            )
+        }
+
+        composable(RoutesV2.TEAM_SHARE) {
+            TeamShareV2Screen(viewModel = viewModel, onBack = { navController.popBackStack() })
+        }
+
+        composable(RoutesV2.CREATE_ATHLETE) {
+            CreateAthleteScreenV2(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                onCreated = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = RoutesV2.CREATE_GROUP,
+            arguments = listOf(navArgument("groupId") { type = NavType.StringType; defaultValue = "" })
+        ) { back ->
+            CreateOrEditGroupScreenV2(
+                groupIdToEdit = back.arguments?.getString("groupId")?.ifBlank { null },
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() }
+            )
+        }
+
+        composable(RoutesV2.COMPARE_ATHLETES) {
+            CompareAthletesScreenV2(
+                athletes = uiState.athletes,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = RoutesV2.ATHLETE_DETAILS,
+            arguments = listOf(
+                navArgument("athleteId") { type = NavType.StringType },
+                navArgument("tab") { type = NavType.IntType; defaultValue = 0 },
+                navArgument("style") { type = NavType.StringType; defaultValue = "" },
+                navArgument("meters") { type = NavType.IntType; defaultValue = 0 }
+            )
+        ) { back ->
+            AthleteDetailsScreenV2(
+                athleteId = back.arguments?.getString("athleteId").orEmpty(),
+                viewModel = viewModel,
+                initialTab = back.arguments?.getInt("tab") ?: 0,
+                highlightStyle = back.arguments?.getString("style").orEmpty(),
+                highlightMeters = back.arguments?.getInt("meters") ?: 0,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(RoutesV2.HOME) {
+            LaunchedEffect(uiState.user?.id) {
+                viewModel.loadDashboardData(forceRefresh = false)
+            }
+
+            val isCoach = viewModel.isCoach
+            Scaffold(
+                containerColor = SplashTheme.colors.background,
+                bottomBar = {
+                    NavigationBar(
+                        containerColor = SplashTheme.colors.surface,
+                        contentColor = SplashTheme.colors.textPrimary
+                    ) {
+                        val navItems = listOf(
+                            Triple(0, "Início", Icons.Default.Home),
+                            Triple(1, "Calendário", Icons.Default.CalendarMonth),
+                            Triple(2, "Cronómetro", Icons.Default.Timer),
+                            Triple(3, "Equipa", Icons.Default.Groups),
+                            Triple(4, "Definições", Icons.Default.Settings)
+                        )
+                        navItems.forEach { (idx, label, icon) ->
+                            NavigationBarItem(
+                                selected = selectedTab == idx,
+                                onClick = { selectedTab = idx },
+                                icon = { Icon(icon, contentDescription = label) },
+                                label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = SplashTheme.colors.brandPrimary,
+                                    selectedTextColor = SplashTheme.colors.brandPrimary,
+                                    indicatorColor = SplashTheme.colors.brandPrimary.copy(alpha = 0.14f),
+                                    unselectedIconColor = SplashTheme.colors.textMuted,
+                                    unselectedTextColor = SplashTheme.colors.textMuted
+                                )
+                            )
+                        }
+                    }
+                }
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    if (uiState.isInitialLoading) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = SplashTheme.colors.brandPrimary)
+                        }
+                    } else {
+                        when (selectedTab) {
+                            0 -> DashboardTabV2(
+                                uiState = uiState,
+                                isCoach = isCoach,
+                                onRefresh = { viewModel.loadDashboardData(forceRefresh = true) },
+                                onOpenProfile = { navController.navigate(RoutesV2.PROFILE) },
+                                onOpenPaceCalculator = { showPaceCalculator = true },
+                                onOpenTimer = { groupId ->
+                                    if (groupId != null) viewModel.requestTimerForGroup(groupId)
+                                    selectedTab = 2
+                                },
+                                onOpenAthletes = { showGroups ->
+                                    showGroupsInAthletesTab = showGroups
+                                    selectedTab = 3
+                                },
+                                onOpenCreateAthlete = { navController.navigate(RoutesV2.CREATE_ATHLETE) },
+                                onOpenCompareAthletes = { navController.navigate(RoutesV2.COMPARE_ATHLETES) },
+                                onOpenTeamShare = { navController.navigate(RoutesV2.TEAM_SHARE) },
+                                onOpenAthleteDetails = { id -> navController.navigate(RoutesV2.athleteDetails(id)) },
+                                onOpenCalendarDate = { dateStr ->
+                                    viewModel.requestCalendarDate(dateStr)
+                                    selectedTab = 1
+                                }
+                            )
+                            1 -> CalendarTabV2(
+                                uiState = uiState,
+                                isCoach = isCoach,
+                                focusedDate = uiState.focusedCalendarDate,
+                                onConsumeFocusedDate = { viewModel.consumeFocusedCalendarDate() },
+                                onStartTimerForGroup = { groupId ->
+                                    viewModel.requestTimerForGroup(groupId)
+                                    selectedTab = 2
+                                }
+                            )
+                            2 -> TimerV2Screen(
+                                uiState = uiState,
+                                viewModel = viewModel,
+                                preselectedGroupId = uiState.preselectedTimerGroupId,
+                                onConsumePreselectedGroup = { viewModel.consumePreselectedTimerGroup() },
+                                onOpenAthleteRecord = { athleteId, style, meters ->
+                                    navController.navigate(RoutesV2.athleteDetails(athleteId, tab = 1, style = style, meters = meters))
+                                },
+                                onOpenPaceCalculator = { showPaceCalculator = true }
+                            )
+                            3 -> AthletesTabV2(
+                                uiState = uiState,
+                                viewModel = viewModel,
+                                isCoach = isCoach,
+                                showGroups = showGroupsInAthletesTab,
+                                onShowGroupsChange = { showGroupsInAthletesTab = it },
+                                onCreateAthlete = { navController.navigate(RoutesV2.CREATE_ATHLETE) },
+                                onCreateGroup = { navController.navigate("create_group?groupId=") },
+                                onEditGroup = { groupId -> navController.navigate(RoutesV2.editGroup(groupId)) },
+                                onCompareAthletes = { navController.navigate(RoutesV2.COMPARE_ATHLETES) },
+                                onOpenAthleteDetails = { id -> navController.navigate(RoutesV2.athleteDetails(id)) },
+                                onStartTimerForGroup = { groupId ->
+                                    viewModel.requestTimerForGroup(groupId)
+                                    selectedTab = 2
+                                }
+                            )
+                            4 -> SettingsTabV2(
+                                uiState = uiState,
+                                viewModel = viewModel,
+                                isCoach = isCoach,
+                                onOpenProfile = { navController.navigate(RoutesV2.PROFILE) },
+                                onChangePassword = { navController.navigate(RoutesV2.CHANGE_PASSWORD) },
+                                onMfaSetup = { navController.navigate(RoutesV2.MFA_SETUP) },
+                                onCreateAthlete = { navController.navigate(RoutesV2.CREATE_ATHLETE) },
+                                onTeamShare = { navController.navigate(RoutesV2.TEAM_SHARE) },
+                                onCompareAthletes = { navController.navigate(RoutesV2.COMPARE_ATHLETES) },
+                                onPaceCalculator = { showPaceCalculator = true },
+                                onLogout = {
+                                    viewModel.logout()
+                                    selectedTab = 0
+                                    navController.navigate(RoutesV2.LOGIN) { popUpTo(0) { inclusive = true } }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
