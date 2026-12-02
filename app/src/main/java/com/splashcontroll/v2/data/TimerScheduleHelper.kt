@@ -88,3 +88,15 @@ fun orderAthletesForTeamImport(
         preselectedIds = validPrevious.map { it.id }
     )
 }
+
+/**
+ * Safely moves an element from [fromIndex] to [toIndex], returning a new list
+ * (or the original list if indices are invalid or identical).
+ */
+fun <T> moveItemInList(items: List<T>, fromIndex: Int, toIndex: Int): List<T> {
+    if (fromIndex !in items.indices || toIndex !in items.indices || fromIndex == toIndex) return items
+    val mutable = items.toMutableList()
+    val moved = mutable.removeAt(fromIndex)
+    mutable.add(toIndex, moved)
+    return mutable
+}

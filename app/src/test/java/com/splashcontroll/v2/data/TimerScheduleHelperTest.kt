@@ -55,4 +55,14 @@ class TimerScheduleHelperTest {
         assertEquals(listOf("1", "2", "4"), firstTime.orderedAthletes.map { it.id })
         assertEquals(listOf("1", "2", "4"), firstTime.preselectedIds)
     }
+
+    @Test
+    fun moveItemInListReordersSafelyUpAndDown() {
+        val base = listOf("P1", "P2", "P3", "P4")
+        assertEquals(listOf("P3", "P1", "P2", "P4"), moveItemInList(base, 2, 0))
+        assertEquals(listOf("P2", "P3", "P1", "P4"), moveItemInList(base, 0, 2))
+        assertEquals(base, moveItemInList(base, 1, 1))
+        assertEquals(base, moveItemInList(base, -1, 2))
+        assertEquals(base, moveItemInList(base, 1, 10))
+    }
 }

@@ -6,10 +6,15 @@ import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
@@ -21,10 +26,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -32,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.splashcontroll.v2.data.*
 import com.splashcontroll.v2.ui.components.*
 import com.splashcontroll.v2.ui.theme.SplashTheme
@@ -488,20 +500,204 @@ fun TimerV2Screen(
     }
 
     val useTwoColGrid = prefs.timerTwoColumnGrid && lanes.size >= 2
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    val edgeThresholdPx = with(density) { 72.dp.toPx() }
+    val maxScrollStepPx = with(density) { 14.dp.toPx() }
+    val gridSwapYThresholdPx = with(density) { 90.dp.toPx() }
+    val gridSwapXThresholdPx = with(density) { 80.dp.toPx() }
+
+    var draggingLaneId by remember { mutableStateOf<Int?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var dragOffsetX by remember { mutableFloatStateOf(0f) }
+    var dragPointerY by remember { mutableFloatStateOf(-1f) }
+
+    val latestLanes by rememberUpdatedState(lanes)
+    val latestWorkingGroupId by rememberUpdatedState(workingGroupId)
+    val latestHapticsEnabled by rememberUpdatedState(prefs.hapticsEnabled)
+
+    fun moveLane(fromIndex: Int, toIndex: Int) {
+        val current = latestLanes
+        val reordered = moveItemInList(current, fromIndex, toIndex)
+        if (reordered === current) return
+        lanes = reordered
+        TimerV2Persistence.saveAsync(context, userId, reordered)
+        val groupId = latestWorkingGroupId
+        if (groupId != null) {
+            val orderedAthleteIds = reordered
+                .filter { it.targetType == LaneTargetType.ATHLETES && it.athleteIds.size == 1 }
+                .map { it.athleteIds.first() }
+                .distinct()
+            if (orderedAthleteIds.isNotEmpty()) {
+                TeamLaneMemoryStore.saveOrder(context, groupId, orderedAthleteIds)
+            }
+        }
+    }
+
+    fun checkAndSwapSingleColumn(draggedId: Int) {
+        val currentList = latestLanes
+        val fromIdx = currentList.indexOfFirst { it.id == draggedId }
+        if (fromIdx == -1) return
+        val visible = listState.layoutInfo.visibleItemsInfo
+        val draggedInfo = visible.firstOrNull { it.key == draggedId } ?: return
+        val draggedCenterY = draggedInfo.offset + draggedInfo.size / 2f + dragOffsetY
+
+        if (fromIdx > 0) {
+            val prevId = currentList[fromIdx - 1].id
+            val prevInfo = visible.firstOrNull { it.key == prevId }
+            if (prevInfo != null && draggedCenterY < prevInfo.offset + prevInfo.size / 2f) {
+                val delta = draggedInfo.offset - prevInfo.offset
+                moveLane(fromIdx, fromIdx - 1)
+                dragOffsetY += delta
+                if (latestHapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                return
+            }
+        }
+        if (fromIdx < currentList.lastIndex) {
+            val nextId = currentList[fromIdx + 1].id
+            val nextInfo = visible.firstOrNull { it.key == nextId }
+            if (nextInfo != null && draggedCenterY > nextInfo.offset + nextInfo.size / 2f) {
+                val delta = (nextInfo.offset - draggedInfo.offset) + (nextInfo.size - draggedInfo.size)
+                moveLane(fromIdx, fromIdx + 1)
+                dragOffsetY -= delta
+                if (latestHapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+        }
+    }
+
+    fun checkAndSwapGrid(draggedId: Int) {
+        val currentList = latestLanes
+        val fromIdx = currentList.indexOfFirst { it.id == draggedId }
+        if (fromIdx == -1) return
+
+        when {
+            dragOffsetY < -gridSwapYThresholdPx && fromIdx >= 2 -> {
+                moveLane(fromIdx, fromIdx - 2)
+                dragOffsetY += gridSwapYThresholdPx
+                if (latestHapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            dragOffsetY > gridSwapYThresholdPx && fromIdx + 2 <= currentList.lastIndex -> {
+                moveLane(fromIdx, fromIdx + 2)
+                dragOffsetY -= gridSwapYThresholdPx
+                if (latestHapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            dragOffsetX < -gridSwapXThresholdPx && fromIdx > 0 -> {
+                moveLane(fromIdx, fromIdx - 1)
+                dragOffsetX += gridSwapXThresholdPx
+                if (latestHapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            dragOffsetX > gridSwapXThresholdPx && fromIdx < currentList.lastIndex -> {
+                moveLane(fromIdx, fromIdx + 1)
+                dragOffsetX -= gridSwapXThresholdPx
+                if (latestHapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+        }
+    }
+
+    // Smooth edge auto-scroll while dragging a lane near top/bottom of viewport
+    LaunchedEffect(draggingLaneId, useTwoColGrid) {
+        val activeId = draggingLaneId ?: return@LaunchedEffect
+        while (draggingLaneId == activeId) {
+            val py = dragPointerY
+            val viewportHeight = listState.layoutInfo.viewportSize.height.toFloat()
+            if (py >= 0f && viewportHeight > 0f) {
+                if (py < edgeThresholdPx && listState.canScrollBackward) {
+                    val factor = ((edgeThresholdPx - py) / edgeThresholdPx).coerceIn(0.15f, 1f)
+                    val scrolled = listState.scrollBy(-maxScrollStepPx * factor)
+                    if (scrolled != 0f) {
+                        dragOffsetY += scrolled
+                        if (useTwoColGrid) checkAndSwapGrid(activeId) else checkAndSwapSingleColumn(activeId)
+                    }
+                } else if (py > viewportHeight - edgeThresholdPx && listState.canScrollForward) {
+                    val factor = ((py - (viewportHeight - edgeThresholdPx)) / edgeThresholdPx).coerceIn(0.15f, 1f)
+                    val scrolled = listState.scrollBy(maxScrollStepPx * factor)
+                    if (scrolled != 0f) {
+                        dragOffsetY += scrolled
+                        if (useTwoColGrid) checkAndSwapGrid(activeId) else checkAndSwapSingleColumn(activeId)
+                    }
+                }
+            }
+            delay(16L)
+        }
+    }
 
     Scaffold(
         containerColor = SplashTheme.colors.background,
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .pointerInput(useTwoColGrid) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        if (latestLanes.size < 2) return@awaitEachGesture
+
+                        val touchY = down.position.y.toInt() + listState.layoutInfo.viewportStartOffset
+                        val hitLaneId: Int? = if (useTwoColGrid) {
+                            val hitRow = listState.layoutInfo.visibleItemsInfo.firstOrNull {
+                                (it.key as? String)?.startsWith("grid_row_") == true &&
+                                    touchY in it.offset..(it.offset + it.size)
+                            }
+                            val rowIdx = (hitRow?.key as? String)?.removePrefix("grid_row_")?.toIntOrNull()
+                            val colIdx = if (down.position.x < size.width / 2f) 0 else 1
+                            rowIdx?.let { latestLanes.getOrNull(it * 2 + colIdx)?.id }
+                        } else {
+                            listState.layoutInfo.visibleItemsInfo.firstOrNull {
+                                it.key is Int && touchY in it.offset..(it.offset + it.size)
+                            }?.key as? Int
+                        }
+                        if (hitLaneId == null) return@awaitEachGesture
+
+                        val longPress = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                        draggingLaneId = hitLaneId
+                        dragOffsetY = 0f
+                        dragOffsetX = 0f
+                        dragPointerY = longPress.position.y
+                        if (latestHapticsEnabled) {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+
+                        var pointerId = longPress.id
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == pointerId }
+                                    ?: event.changes.firstOrNull()
+                                    ?: break
+                                pointerId = change.id
+                                if (!change.pressed) {
+                                    change.consume()
+                                    break
+                                }
+                                dragPointerY = change.position.y
+                                val delta = change.positionChange()
+                                change.consume()
+                                if (delta != Offset.Zero) {
+                                    dragOffsetY += delta.y
+                                    if (useTwoColGrid) {
+                                        dragOffsetX += delta.x
+                                        checkAndSwapGrid(hitLaneId)
+                                    } else {
+                                        checkAndSwapSingleColumn(hitLaneId)
+                                    }
+                                }
+                            }
+                        } finally {
+                            draggingLaneId = null
+                            dragOffsetY = 0f
+                            dragOffsetX = 0f
+                            dragPointerY = -1f
+                        }
+                    }
+                },
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // ── Ultra-Compact Header Bar (NO giant card taking over screen!) ──
-            item {
+            item(key = "header") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -737,7 +933,7 @@ fun TimerV2Screen(
             uiState.activeWorkoutRun?.let { run ->
                 val block = run.currentBlock
                 if (block != null) {
-                    item {
+                    item(key = "workout_banner") {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = Color.Transparent,
@@ -772,15 +968,36 @@ fun TimerV2Screen(
                 }
             }
 
-            // ── Stopwatch Lanes (1-col or 2-col grid) ────────────────────────
+            // ── Stopwatch Lanes (1-col or 2-col grid, long-press to drag & reorder) ──
             if (useTwoColGrid) {
-                items(lanes.chunked(2)) { pair ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val rows = lanes.chunked(2).withIndex().toList()
+                items(rows, key = { "grid_row_${it.index}" }) { (_, pair) ->
+                    val rowHasDragged = pair.any { it.id == draggingLaneId }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .zIndex(if (rowHasDragged) 10f else 0f),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         pair.forEach { lane ->
+                            val isDragging = lane.id == draggingLaneId
                             val singleAthlete = if (lane.targetType == LaneTargetType.ATHLETES && lane.athleteIds.size == 1) athletesById[lane.athleteIds.first()] else null
                             val pbMillis = remember(singleAthlete, lane.style, lane.distanceMeters) { singleAthlete?.personalBestMillis(lane.style, lane.distanceMeters) }
                             val hasDuplicate = lane.targetType == LaneTargetType.ATHLETES && lane.athleteIds.any { it in duplicateAthleteIds }
-                            Box(modifier = Modifier.weight(1f)) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .zIndex(if (isDragging) 12f else 0f)
+                                    .graphicsLayer {
+                                        translationY = if (isDragging) dragOffsetY else 0f
+                                        translationX = if (isDragging) dragOffsetX else 0f
+                                        scaleX = if (isDragging) 1.03f else 1f
+                                        scaleY = if (isDragging) 1.03f else 1f
+                                        shadowElevation = if (isDragging) 18f else 0f
+                                        shape = RoundedCornerShape(18.dp)
+                                        clip = false
+                                    }
+                            ) {
                                 StopwatchLaneCardV2(
                                     lane = lane,
                                     laneNumber = lanes.indexOfFirst { it.id == lane.id } + 1,
@@ -792,6 +1009,8 @@ fun TimerV2Screen(
                                     restTargetSec = restTargetSec,
                                     tapCardForLap = prefs.tapCardForLap,
                                     canRemove = lanes.size > 1,
+                                    canReorder = lanes.size > 1,
+                                    isDragging = isDragging,
                                     nowProvider = { nowRealtimeState.longValue },
                                     onPickTarget = { pickerLaneId = lane.id },
                                     onPickDistance = { customDistanceLaneId = lane.id },
@@ -817,39 +1036,57 @@ fun TimerV2Screen(
                 }
             } else {
                 items(lanes, key = { it.id }) { lane ->
+                    val isDragging = lane.id == draggingLaneId
                     val singleAthlete = if (lane.targetType == LaneTargetType.ATHLETES && lane.athleteIds.size == 1) athletesById[lane.athleteIds.first()] else null
                     val pbMillis = remember(singleAthlete, lane.style, lane.distanceMeters) { singleAthlete?.personalBestMillis(lane.style, lane.distanceMeters) }
                     val hasDuplicate = lane.targetType == LaneTargetType.ATHLETES && lane.athleteIds.any { it in duplicateAthleteIds }
 
-                    StopwatchLaneCardV2(
-                        lane = lane,
-                        laneNumber = lanes.indexOfFirst { it.id == lane.id } + 1,
-                        targetLabel = targetLabelFor(lane),
-                        pbMillis = pbMillis,
-                        hasDuplicateAthlete = hasDuplicate,
-                        compactMode = false,
-                        poolMeters = poolMeters,
-                        restTargetSec = restTargetSec,
-                        tapCardForLap = prefs.tapCardForLap,
-                        canRemove = lanes.size > 1,
-                        nowProvider = { nowRealtimeState.longValue },
-                        onPickTarget = { pickerLaneId = lane.id },
-                        onPickDistance = { customDistanceLaneId = lane.id },
-                        onOpenPb = { if (singleAthlete != null) onOpenAthleteRecord(singleAthlete.id, lane.style, lane.distanceMeters) },
-                        onStart = { startLane(lane.id) },
-                        onPause = { pauseLane(lane.id) },
-                        onLap = { recordLap(lane.id) },
-                        onRest = { startRest(lane.id) },
-                        onSave = { performSaveLane(lane) },
-                        onReset = { resetLane(lane.id) },
-                        onRemove = {
-                            if ((lane.phase != LanePhase.IDLE || lane.baseElapsedMillis > 0L) && !lane.isCurrentTimeSaved && !anyLaneRunning) {
-                                removeLaneConfirm = lane
-                            } else if (lane.phase != LanePhase.RUNNING) {
-                                updateLanes { list -> list.filterNot { it.id == lane.id } }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (!isDragging) Modifier.animateItem() else Modifier)
+                            .zIndex(if (isDragging) 10f else 0f)
+                            .graphicsLayer {
+                                translationY = if (isDragging) dragOffsetY else 0f
+                                scaleX = if (isDragging) 1.02f else 1f
+                                scaleY = if (isDragging) 1.02f else 1f
+                                shadowElevation = if (isDragging) 18f else 0f
+                                shape = RoundedCornerShape(18.dp)
+                                clip = false
                             }
-                        }
-                    )
+                    ) {
+                        StopwatchLaneCardV2(
+                            lane = lane,
+                            laneNumber = lanes.indexOfFirst { it.id == lane.id } + 1,
+                            targetLabel = targetLabelFor(lane),
+                            pbMillis = pbMillis,
+                            hasDuplicateAthlete = hasDuplicate,
+                            compactMode = false,
+                            poolMeters = poolMeters,
+                            restTargetSec = restTargetSec,
+                            tapCardForLap = prefs.tapCardForLap,
+                            canRemove = lanes.size > 1,
+                            canReorder = lanes.size > 1,
+                            isDragging = isDragging,
+                            nowProvider = { nowRealtimeState.longValue },
+                            onPickTarget = { pickerLaneId = lane.id },
+                            onPickDistance = { customDistanceLaneId = lane.id },
+                            onOpenPb = { if (singleAthlete != null) onOpenAthleteRecord(singleAthlete.id, lane.style, lane.distanceMeters) },
+                            onStart = { startLane(lane.id) },
+                            onPause = { pauseLane(lane.id) },
+                            onLap = { recordLap(lane.id) },
+                            onRest = { startRest(lane.id) },
+                            onSave = { performSaveLane(lane) },
+                            onReset = { resetLane(lane.id) },
+                            onRemove = {
+                                if ((lane.phase != LanePhase.IDLE || lane.baseElapsedMillis > 0L) && !lane.isCurrentTimeSaved && !anyLaneRunning) {
+                                    removeLaneConfirm = lane
+                                } else if (lane.phase != LanePhase.RUNNING) {
+                                    updateLanes { list -> list.filterNot { it.id == lane.id } }
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -1299,6 +1536,8 @@ private fun StopwatchLaneCardV2(
     restTargetSec: Int,
     tapCardForLap: Boolean,
     canRemove: Boolean,
+    canReorder: Boolean,
+    isDragging: Boolean,
     nowProvider: () -> Long,
     onPickTarget: () -> Unit,
     onPickDistance: () -> Unit,
@@ -1331,10 +1570,19 @@ private fun StopwatchLaneCardV2(
 
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = SplashTheme.colors.surface,
+        color = if (isDragging) SplashTheme.colors.surfaceVariant else SplashTheme.colors.surface,
         border = BorderStroke(
-            width = if (lane.phase == LanePhase.RUNNING) 2.dp else 1.dp,
-            color = if (hasDuplicateAthlete) SplashTheme.colors.warning else if (lane.phase == LanePhase.IDLE) SplashTheme.colors.border else stateColor
+            width = when {
+                isDragging -> 2.5.dp
+                lane.phase == LanePhase.RUNNING -> 2.dp
+                else -> 1.dp
+            },
+            color = when {
+                isDragging -> SplashTheme.colors.brandPrimary
+                hasDuplicateAthlete -> SplashTheme.colors.warning
+                lane.phase == LanePhase.IDLE -> SplashTheme.colors.border
+                else -> stateColor
+            }
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1344,6 +1592,14 @@ private fun StopwatchLaneCardV2(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                if (canReorder) {
+                    Icon(
+                        imageVector = Icons.Default.DragIndicator,
+                        contentDescription = "Agarrar para reordenar",
+                        tint = if (isDragging) SplashTheme.colors.brandPrimary else SplashTheme.colors.textMuted.copy(alpha = 0.7f),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
                 Surface(shape = RoundedCornerShape(8.dp), color = stateColor.copy(alpha = 0.16f)) {
                     Text(
                         if (compactMode) "P$laneNumber" else "P$laneNumber · $stateLabel",
