@@ -13,7 +13,7 @@ val env = Properties().apply {
     if (envFile != null) load(FileInputStream(envFile))
 }
 fun envString(key: String, fallback: String = "") =
-    "\"${(env[key] as? String)?.replace("\\", "\\\\")?.replace("\"", "\\\"") ?: fallback}\""
+    "\"${(env[key] as? String)?.trim()?.takeIf { it.isNotEmpty() }?.replace("\\", "\\\\")?.replace("\"", "\\\"") ?: fallback}\""
 fun envBoolean(key: String, fallback: String = "false") =
     (env[key] as? String)?.trim()?.lowercase()?.takeIf { it == "true" || it == "false" } ?: fallback
 
@@ -50,7 +50,7 @@ android {
 
         buildConfigField("String", "API_BASE_URL", envString("API_BASE_URL", "https://api.example.com"))
         buildConfigField("String", "TEAM_SHARE_BASE_URL", envString("TEAM_SHARE_BASE_URL", "https://splashcontroll-equipa.splashcontroll-team-portal.workers.dev"))
-        buildConfigField("String", "GITHUB_UPDATE_REPO", envString("GITHUB_UPDATE_REPO", ""))
+        buildConfigField("String", "GITHUB_UPDATE_REPO", envString("GITHUB_UPDATE_REPO", "Vicboop/SplashControll-V2"))
         buildConfigField("boolean", "SHOW_DEMO_CODES", envBoolean("SHOW_DEMO_CODES", "false"))
         buildConfigField("String", "APP_ENV", envString("APP_ENV", "production"))
         buildConfigField("String", "APP_NAME", envString("APP_NAME", "SplashControll V2"))
