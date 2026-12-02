@@ -25,3 +25,4 @@
 -keep class * extends androidx.work.ListenableWorker { *; }
 -keep class com.splashcontroll.v2.data.TeamShareSyncWorker { *; }
 -keep class com.splashcontroll.v2.data.** { *; }
+-keep class com.splashcontroll.v2.update.AppUpdateInstallReceiver { *; }

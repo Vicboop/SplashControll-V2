@@ -1,7 +1,10 @@
 ﻿package com.splashcontroll.v2.update
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -239,6 +242,59 @@ object AppUpdateManager {
             Uri.parse("package:${context.packageName}")
         )
     }
+
+    suspend fun installApkWithPackageInstaller(context: Context, apkFile: File): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val appCtx = context.applicationContext
+                val packageInstaller = appCtx.packageManager.packageInstaller
+
+                // Clean up stale open sessions created by our app
+                runCatching {
+                    packageInstaller.mySessions.forEach { info ->
+                        runCatching { packageInstaller.abandonSession(info.sessionId) }
+                    }
+                }
+
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                    setAppPackageName(appCtx.packageName)
+                    setSize(apkFile.length())
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        setInstallReason(PackageManager.INSTALL_REASON_USER)
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                    }
+                }
+
+                val sessionId = packageInstaller.createSession(params)
+                val session = packageInstaller.openSession(sessionId)
+                try {
+                    apkFile.inputStream().use { input ->
+                        session.openWrite("splashcontroll_update.apk", 0L, apkFile.length()).use { output ->
+                            input.copyTo(output, bufferSize = 32 * 1024)
+                            session.fsync(output)
+                        }
+                    }
+
+                    val callbackIntent = Intent(appCtx, AppUpdateInstallReceiver::class.java).apply {
+                        action = AppUpdateInstallReceiver.ACTION_INSTALL_RESULT
+                    }
+                    val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                    } else {
+                        PendingIntent.FLAG_UPDATE_CURRENT
+                    }
+                    val pendingIntent = PendingIntent.getBroadcast(appCtx, sessionId, callbackIntent, flags)
+                    session.commit(pendingIntent.intentSender)
+                } catch (t: Throwable) {
+                    runCatching { session.abandon() }
+                    throw t
+                } finally {
+                    runCatching { session.close() }
+                }
+            }
+        }
 
     fun launchApkInstall(context: Context, apkFile: File): Result<Unit> {
         return runCatching {

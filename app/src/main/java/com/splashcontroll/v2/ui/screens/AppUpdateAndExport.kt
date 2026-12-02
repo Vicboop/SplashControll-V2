@@ -1,5 +1,6 @@
 package com.splashcontroll.v2.ui.screens
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -27,6 +28,8 @@ import com.splashcontroll.v2.ui.components.SplashStatusBanner
 import com.splashcontroll.v2.ui.theme.SplashTheme
 import com.splashcontroll.v2.update.AppReleaseInfo
 import com.splashcontroll.v2.update.AppUpdateManager
+import com.splashcontroll.v2.update.InstallEventBus
+import com.splashcontroll.v2.update.InstallSessionEvent
 import com.splashcontroll.v2.update.UpdateCheckResult
 import com.splashcontroll.v2.update.formatApkSize
 import kotlinx.coroutines.CancellationException
@@ -64,11 +67,52 @@ fun AppUpdateV2Dialog(
     val scope = rememberCoroutineScope()
 
     var isDownloading by remember { mutableStateOf(false) }
+    var isInstalling by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf<Float?>(null) }
     var downloadedApk by remember { mutableStateOf<File?>(null) }
     var needsInstallPermission by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
     var downloadJob by remember { mutableStateOf<Job?>(null) }
+
+    LaunchedEffect(Unit) {
+        InstallEventBus.events.collect { event ->
+            when (event) {
+                is InstallSessionEvent.PendingUserAction -> {
+                    isInstalling = false
+                    val intent = event.confirmIntent
+                    if (context !is Activity) {
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    runCatching { context.startActivity(intent) }.fold(
+                        onSuccess = { onDismiss() },
+                        onFailure = {
+                            val apk = downloadedApk
+                            if (apk != null && apk.exists()) {
+                                AppUpdateManager.launchApkInstall(context, apk).fold(
+                                    onSuccess = { onDismiss() },
+                                    onFailure = { err -> errorMessage = err.localizedMessage ?: "Não foi possível abrir o instalador." }
+                                )
+                            } else {
+                                errorMessage = "Não foi possível abrir a confirmação de instalação."
+                            }
+                        }
+                    )
+                }
+                InstallSessionEvent.Success -> {
+                    isInstalling = false
+                    onDismiss()
+                }
+                InstallSessionEvent.Aborted -> {
+                    isInstalling = false
+                    errorMessage = "Instalação cancelada."
+                }
+                is InstallSessionEvent.Failure -> {
+                    isInstalling = false
+                    errorMessage = event.message
+                }
+            }
+        }
+    }
 
     fun triggerInstall(apkFile: File) {
         if (!AppUpdateManager.canInstallPackages(context)) {
@@ -76,10 +120,18 @@ fun AppUpdateV2Dialog(
             return
         }
         needsInstallPermission = false
-        AppUpdateManager.launchApkInstall(context, apkFile).fold(
-            onSuccess = { onDismiss() },
-            onFailure = { err -> errorMessage = err.localizedMessage ?: "Não foi possível abrir o instalador." }
-        )
+        errorMessage = ""
+        isInstalling = true
+        scope.launch {
+            AppUpdateManager.installApkWithPackageInstaller(context, apkFile).onFailure {
+                // Graceful fallback to classic installer intent if PackageInstaller session fails
+                isInstalling = false
+                AppUpdateManager.launchApkInstall(context, apkFile).fold(
+                    onSuccess = { onDismiss() },
+                    onFailure = { err -> errorMessage = err.localizedMessage ?: "Não foi possível abrir o instalador." }
+                )
+            }
+        }
     }
 
     val installPermissionLauncher = rememberLauncherForActivityResult(
@@ -124,7 +176,7 @@ fun AppUpdateV2Dialog(
     val sizeLabel = remember(release.apkSizeBytes) { formatApkSize(release.apkSizeBytes) }
 
     AlertDialog(
-        onDismissRequest = { if (!isDownloading) onDismiss() },
+        onDismissRequest = { if (!isDownloading && !isInstalling) onDismiss() },
         containerColor = SplashTheme.colors.surface,
         title = {
             Text(
@@ -145,7 +197,7 @@ fun AppUpdateV2Dialog(
                     color = SplashTheme.colors.brandPrimary
                 )
 
-                if (!isDownloading && !needsInstallPermission) {
+                if (!isDownloading && !isInstalling && !needsInstallPermission) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -183,9 +235,21 @@ fun AppUpdateV2Dialog(
                     }
                 }
 
+                if (isInstalling) {
+                    Text(
+                        text = "A preparar instalação…",
+                        fontWeight = FontWeight.SemiBold,
+                        color = SplashTheme.colors.textPrimary
+                    )
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = SplashTheme.colors.brandPrimary
+                    )
+                }
+
                 if (needsInstallPermission) {
                     Text(
-                        "Na primeira vez, o Android pede autorização para o ${AppConfig.appName} instalar atualizações. Toca em \"Permitir\" e volta atrás.",
+                        "Ativa \"Permitir desta fonte\" para o ${AppConfig.appName} nas definições e volta atrás. Depois disso a atualização arranca automaticamente.",
                         fontSize = 13.sp,
                         color = SplashTheme.colors.textSecondary
                     )
@@ -196,7 +260,7 @@ fun AppUpdateV2Dialog(
         },
         confirmButton = {
             when {
-                isDownloading -> {}
+                isDownloading || isInstalling -> {}
                 needsInstallPermission -> {
                     Button(
                         onClick = { installPermissionLauncher.launch(AppUpdateManager.createInstallPermissionIntent(context)) },
@@ -215,13 +279,15 @@ fun AppUpdateV2Dialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = {
-                if (isDownloading) {
-                    downloadJob?.cancel()
-                    isDownloading = false
-                } else onDismiss()
-            }) {
-                Text(if (isDownloading) "Cancelar" else "Agora não", color = SplashTheme.colors.textSecondary)
+            if (!isInstalling) {
+                TextButton(onClick = {
+                    if (isDownloading) {
+                        downloadJob?.cancel()
+                        isDownloading = false
+                    } else onDismiss()
+                }) {
+                    Text(if (isDownloading) "Cancelar" else "Agora não", color = SplashTheme.colors.textSecondary)
+                }
             }
         }
     )
