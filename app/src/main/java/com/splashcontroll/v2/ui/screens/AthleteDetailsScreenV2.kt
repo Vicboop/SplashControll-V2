@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -22,10 +23,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.abs
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -385,8 +389,17 @@ private fun SummaryAndProgressionTab(athlete: AuthRepository.AthleteProfile) {
     }
 
     var selectedPair by remember(availablePairs) { mutableStateOf(availablePairs.firstOrNull()) }
+    var inspectedIndex by remember(selectedPair) { mutableStateOf<Int?>(null) }
     val progressionPoints = remember(athlete, selectedPair) {
         selectedPair?.let { (st, m) -> computeProgressionPoints(athlete, st, m) } ?: emptyList()
+    }
+    val prefs by AppPreferencesStore.prefs.collectAsState()
+    val poolCourse = if (prefs.defaultPoolMeters == 50) PoolCourse.LCM_50 else PoolCourse.SCM_25
+    val bestAqua = remember(athlete, poolCourse) { AquaPointsCalculator.bestAquaScoreForAthlete(athlete, poolCourse) }
+    val estimatedCss = remember(athlete) {
+        val m400 = athlete.personalBestMillis("Freestyle", 400)
+        val m200 = athlete.personalBestMillis("Freestyle", 200)
+        if (m400 != null && m200 != null) CssCalculator.calculate(m400, m200) else null
     }
 
     LazyColumn(
@@ -394,10 +407,34 @@ private fun SummaryAndProgressionTab(athlete: AuthRepository.AthleteProfile) {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Progression Chart Card
+        // AQUA Score & Estimated CSS KPI Strip
+        if (bestAqua != null || estimatedCss != null) {
+            item {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (bestAqua != null) {
+                        SplashCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(14.dp)) {
+                            Text("MELHOR AQUA (${poolCourse.shortPt})", style = MaterialTheme.typography.labelSmall, color = SplashTheme.colors.brandPrimary)
+                            Spacer(Modifier.height(4.dp))
+                            TabularTimeText("${bestAqua.first} pts", fontSize = 22.sp, color = SplashTheme.colors.brandPrimary)
+                            Text("${bestAqua.third}m ${strokeLabelPt(bestAqua.second)}", fontSize = 11.sp, color = SplashTheme.colors.textSecondary)
+                        }
+                    }
+                    if (estimatedCss != null) {
+                        SplashCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(14.dp)) {
+                            Text("CSS ESTIMADO", style = MaterialTheme.typography.labelSmall, color = SplashTheme.colors.aquatic)
+                            Spacer(Modifier.height(4.dp))
+                            TabularTimeText(formatMillisToSwimTime(estimatedCss.cssPacePer100mMillis), fontSize = 22.sp, color = SplashTheme.colors.aquatic)
+                            Text("por 100m (400/200)", fontSize = 11.sp, color = SplashTheme.colors.textSecondary)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Interactive Touch-Inspectable Progression Chart Card
         item {
             SplashCard {
-                Text("EVOLUÇÃO DE TEMPOS", style = MaterialTheme.typography.labelMedium, color = SplashTheme.colors.brandPrimary)
+                Text("EVOLUÇÃO DE TEMPOS (TOCA NUM PONTO)", style = MaterialTheme.typography.labelMedium, color = SplashTheme.colors.brandPrimary)
                 Spacer(Modifier.height(6.dp))
                 if (availablePairs.isEmpty()) {
                     Text("Regista tempos de treino ou prova para ver o gráfico de evolução.", style = MaterialTheme.typography.bodyMedium, color = SplashTheme.colors.textMuted)
@@ -425,10 +462,7 @@ private fun SummaryAndProgressionTab(athlete: AuthRepository.AthleteProfile) {
                         val bestMs = progressionPoints.minOf { it.timeMillis }
                         val latestMs = progressionPoints.last().timeMillis
                         val improvement = latestMs - firstMs
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column {
                                 Text("MELHOR MARCA", style = MaterialTheme.typography.labelSmall, color = SplashTheme.colors.textMuted)
                                 TabularTimeText(formatMillisToSwimTime(bestMs), fontSize = 18.sp, color = SplashTheme.colors.success)
@@ -442,14 +476,59 @@ private fun SummaryAndProgressionTab(athlete: AuthRepository.AthleteProfile) {
                                 )
                             }
                         }
+
+                        // Inspected point pill
+                        val activePoint = inspectedIndex?.let { progressionPoints.getOrNull(it) }
+                        if (activePoint != null && selectedPair != null) {
+                            Spacer(Modifier.height(8.dp))
+                            Surface(shape = RoundedCornerShape(10.dp), color = SplashTheme.colors.surfaceVariant) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        Text(
+                                            "${activePoint.dateLabel} · ${if (activePoint.isRace) "Prova" else "Treino"}",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (activePoint.isRace) SplashTheme.colors.pbGold else SplashTheme.colors.brandPrimary
+                                        )
+                                        if (activePoint.title.isNotBlank()) {
+                                            Text(activePoint.title, fontSize = 11.sp, color = SplashTheme.colors.textSecondary)
+                                        }
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        TabularTimeText(formatMillisToSwimTime(activePoint.timeMillis), fontSize = 15.sp)
+                                        formatPacePer100m(activePoint.timeMillis, selectedPair!!.second)?.let {
+                                            Text(it, fontSize = 10.sp, color = SplashTheme.colors.textMuted)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         Spacer(Modifier.height(10.dp))
-                        val lineColor = SplashTheme.colors.aquatic
+                        val lineColor = SplashTheme.colors.brandPrimary
+                        val areaTop = SplashTheme.colors.brandAccent.copy(alpha = 0.28f)
+                        val areaBottom = Color.Transparent
                         val raceColor = SplashTheme.colors.pbGold
                         val gridColor = SplashTheme.colors.border
                         Canvas(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(150.dp)
+                                .height(165.dp)
+                                .pointerInput(progressionPoints) {
+                                    detectTapGestures { tapOffset ->
+                                        val padX = 16.dp.toPx()
+                                        val w = (size.width - padX * 2).coerceAtLeast(1f)
+                                        val bestIdx = progressionPoints.indices.minByOrNull { idx ->
+                                            val x = padX + (w * idx / (progressionPoints.size - 1).coerceAtLeast(1))
+                                            abs(tapOffset.x - x)
+                                        }
+                                        inspectedIndex = bestIdx
+                                    }
+                                }
                         ) {
                             val minVal = progressionPoints.minOf { it.timeMillis }.toFloat()
                             val maxVal = progressionPoints.maxOf { it.timeMillis }.toFloat()
@@ -459,38 +538,45 @@ private fun SummaryAndProgressionTab(athlete: AuthRepository.AthleteProfile) {
                             val w = size.width - padX * 2
                             val h = size.height - padY * 2
 
-                            // Horizontal guides
                             for (i in 0..2) {
                                 val y = padY + (h * i / 2f)
                                 drawLine(gridColor, Offset(padX, y), Offset(size.width - padX, y), strokeWidth = 1.dp.toPx())
                             }
 
-                            // Lower time = higher on chart (faster is up!)
                             val coords = progressionPoints.mapIndexed { idx, pt ->
                                 val x = padX + (w * idx / (progressionPoints.size - 1).coerceAtLeast(1))
-                                val normalized = (pt.timeMillis.toFloat() - minVal) / span // 0 = fastest (top), 1 = slowest (bottom)
+                                val normalized = (pt.timeMillis.toFloat() - minVal) / span
                                 val y = padY + normalized * h
                                 Offset(x, y) to pt
                             }
 
-                            val path = Path().apply {
+                            val areaPath = Path().apply {
+                                moveTo(coords.first().first.x, padY + h)
+                                coords.forEach { (pos, _) -> lineTo(pos.x, pos.y) }
+                                lineTo(coords.last().first.x, padY + h)
+                                close()
+                            }
+                            drawPath(areaPath, brush = Brush.verticalGradient(listOf(areaTop, areaBottom)))
+
+                            val linePath = Path().apply {
                                 coords.forEachIndexed { idx, (pos, _) ->
                                     if (idx == 0) moveTo(pos.x, pos.y) else lineTo(pos.x, pos.y)
                                 }
                             }
-                            drawPath(path, color = lineColor, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
-                            coords.forEach { (pos, pt) ->
+                            drawPath(linePath, color = lineColor, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+                            coords.forEachIndexed { idx, (pos, pt) ->
+                                val isInspected = inspectedIndex == idx
+                                if (isInspected) {
+                                    drawLine(lineColor.copy(alpha = 0.45f), Offset(pos.x, padY), Offset(pos.x, padY + h), strokeWidth = 1.5.dp.toPx())
+                                }
                                 drawCircle(
                                     color = if (pt.isRace) raceColor else lineColor,
-                                    radius = 5.dp.toPx(),
+                                    radius = if (isInspected) 7.dp.toPx() else 5.dp.toPx(),
                                     center = pos
                                 )
                             }
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(progressionPoints.first().dateLabel, style = MaterialTheme.typography.labelSmall, color = SplashTheme.colors.textMuted)
                             Text("↑ Mais rápido", style = MaterialTheme.typography.labelSmall, color = SplashTheme.colors.success)
                             Text(progressionPoints.last().dateLabel, style = MaterialTheme.typography.labelSmall, color = SplashTheme.colors.textMuted)
@@ -579,6 +665,8 @@ private fun RecordsTabV2(
                                 Spacer(Modifier.height(8.dp))
                                 entries.forEachIndexed { idx, entry ->
                                     RecordEntryRow(
+                                        style = style,
+                                        gender = athlete.gender,
                                         entry = entry,
                                         isHighlighted = style.equals(highlightStyle, true) && entry.distanceMeters() == highlightMeters,
                                         canEdit = isCoach,
@@ -608,6 +696,8 @@ private fun RecordsTabV2(
                         Spacer(Modifier.height(8.dp))
                         bests.forEachIndexed { idx, (meters, entry) ->
                             RecordEntryRow(
+                                style = style,
+                                gender = athlete.gender,
                                 entry = entry,
                                 isHighlighted = style.equals(highlightStyle, true) && meters == highlightMeters,
                                 canEdit = isCoach,
@@ -625,12 +715,21 @@ private fun RecordsTabV2(
 
 @Composable
 private fun RecordEntryRow(
+    style: String,
+    gender: String,
     entry: AuthRepository.PerformanceEntry,
     isHighlighted: Boolean,
     canEdit: Boolean,
     onEdit: () -> Unit,
     onDelete: (() -> Unit)?
 ) {
+    val prefs by AppPreferencesStore.prefs.collectAsState()
+    val aquaPts = remember(style, gender, entry.distance, entry.time, prefs.defaultPoolMeters) {
+        val m = entry.distanceMeters() ?: return@remember null
+        val ms = parseSwimTimeMillis(entry.time) ?: return@remember null
+        val course = if (prefs.defaultPoolMeters == 50) PoolCourse.LCM_50 else PoolCourse.SCM_25
+        AquaPointsCalculator.computePoints(style, m, ms, course, AquaPointsCalculator.inferSex(gender))
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -647,6 +746,17 @@ private fun RecordEntryRow(
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(entry.distance, fontWeight = FontWeight.Black, fontSize = 14.sp, color = SplashTheme.colors.textPrimary)
+                if (aquaPts != null) {
+                    Surface(shape = RoundedCornerShape(6.dp), color = SplashTheme.colors.brandPrimary.copy(alpha = 0.12f)) {
+                        Text(
+                            "$aquaPts AQUA",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black,
+                            color = SplashTheme.colors.brandPrimary,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                        )
+                    }
+                }
                 if (entry.date.isNotBlank()) Text(entry.date, fontSize = 11.sp, color = SplashTheme.colors.textMuted)
             }
             if (entry.title.isNotBlank()) Text(entry.title, fontSize = 12.sp, color = SplashTheme.colors.textSecondary)

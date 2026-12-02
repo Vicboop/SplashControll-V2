@@ -113,7 +113,7 @@ fun SplashPrimaryButton(
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
-            contentColor = Color.White,
+            contentColor = if (containerColor == SplashTheme.colors.brandPrimary) SplashTheme.colors.onBrand else Color.White,
             disabledContainerColor = containerColor.copy(alpha = 0.4f),
             disabledContentColor = Color.White.copy(alpha = 0.7f)
         )

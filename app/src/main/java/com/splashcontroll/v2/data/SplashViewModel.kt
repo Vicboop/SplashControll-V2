@@ -19,7 +19,8 @@ data class SplashUiState(
     val isRefreshing: Boolean = false,
     val hasLoadedOnce: Boolean = false,
     val preselectedTimerGroupId: String? = null,
-    val focusedCalendarDate: String? = null
+    val focusedCalendarDate: String? = null,
+    val activeWorkoutRun: ActiveWorkoutRun? = null
 )
 
 class SplashViewModel : ViewModel() {
@@ -105,6 +106,29 @@ class SplashViewModel : ViewModel() {
 
     fun consumeFocusedCalendarDate() {
         _uiState.update { it.copy(focusedCalendarDate = null) }
+    }
+
+    fun startWorkoutInTimer(plan: WorkoutPlan, blockIndex: Int = 0) {
+        _uiState.update {
+            it.copy(
+                activeWorkoutRun = ActiveWorkoutRun(
+                    plan = plan,
+                    currentBlockIndex = blockIndex.coerceIn(0, (plan.blocks.lastIndex).coerceAtLeast(0))
+                )
+            )
+        }
+    }
+
+    fun advanceWorkoutBlock(delta: Int) {
+        _uiState.update { state ->
+            val run = state.activeWorkoutRun ?: return@update state
+            val nextIdx = (run.currentBlockIndex + delta).coerceIn(0, (run.plan.blocks.lastIndex).coerceAtLeast(0))
+            state.copy(activeWorkoutRun = run.copy(currentBlockIndex = nextIdx))
+        }
+    }
+
+    fun clearActiveWorkout() {
+        _uiState.update { it.copy(activeWorkoutRun = null) }
     }
 
     // ── Auth ──────────────────────────────────────────────────────────────────

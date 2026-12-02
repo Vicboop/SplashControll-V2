@@ -39,6 +39,10 @@ object RoutesV2 {
     const val CREATE_ATHLETE = "create_athlete"
     const val CREATE_GROUP = "create_group?groupId={groupId}"
     const val COMPARE_ATHLETES = "compare_athletes"
+    const val LEADERBOARD = "leaderboard"
+    const val RELAYS = "relays"
+    const val WORKOUTS = "workouts"
+    const val CSS_CONVERTER = "css_converter"
     const val ATHLETE_DETAILS = "athlete_details/{athleteId}?tab={tab}&style={style}&meters={meters}"
 
     fun emailVerification(email: String) = "email_verification/${Uri.encode(email)}"
@@ -184,6 +188,42 @@ fun NavGraphV2() {
             )
         }
 
+        composable(RoutesV2.LEADERBOARD) {
+            TeamLeaderboardScreenV2(
+                athletes = uiState.athletes,
+                groups = uiState.groups,
+                initialPoolMeters = prefs.defaultPoolMeters,
+                onOpenAthleteDetails = { id -> navController.navigate(RoutesV2.athleteDetails(id)) },
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(RoutesV2.RELAYS) {
+            RelayBuilderScreenV2(
+                athletes = uiState.athletes,
+                groups = uiState.groups,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(RoutesV2.WORKOUTS) {
+            WorkoutBuilderScreenV2(
+                onLaunchInTimer = { plan, blockIdx ->
+                    viewModel.startWorkoutInTimer(plan, blockIdx)
+                    selectedTab = 2
+                    navController.popBackStack()
+                },
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(RoutesV2.CSS_CONVERTER) {
+            CssAndConverterScreenV2(
+                athletes = uiState.athletes,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
         composable(
             route = RoutesV2.ATHLETE_DETAILS,
             arguments = listOf(
@@ -268,6 +308,10 @@ fun NavGraphV2() {
                                 },
                                 onOpenCreateAthlete = { navController.navigate(RoutesV2.CREATE_ATHLETE) },
                                 onOpenCompareAthletes = { navController.navigate(RoutesV2.COMPARE_ATHLETES) },
+                                onOpenLeaderboard = { navController.navigate(RoutesV2.LEADERBOARD) },
+                                onOpenRelays = { navController.navigate(RoutesV2.RELAYS) },
+                                onOpenWorkouts = { navController.navigate(RoutesV2.WORKOUTS) },
+                                onOpenCssConverter = { navController.navigate(RoutesV2.CSS_CONVERTER) },
                                 onOpenTeamShare = { navController.navigate(RoutesV2.TEAM_SHARE) },
                                 onOpenAthleteDetails = { id -> navController.navigate(RoutesV2.athleteDetails(id)) },
                                 onOpenCalendarDate = { dateStr ->
@@ -293,7 +337,8 @@ fun NavGraphV2() {
                                 onOpenAthleteRecord = { athleteId, style, meters ->
                                     navController.navigate(RoutesV2.athleteDetails(athleteId, tab = 1, style = style, meters = meters))
                                 },
-                                onOpenPaceCalculator = { showPaceCalculator = true }
+                                onOpenPaceCalculator = { showPaceCalculator = true },
+                                onOpenWorkouts = { navController.navigate(RoutesV2.WORKOUTS) }
                             )
                             3 -> AthletesTabV2(
                                 uiState = uiState,
@@ -321,6 +366,10 @@ fun NavGraphV2() {
                                 onCreateAthlete = { navController.navigate(RoutesV2.CREATE_ATHLETE) },
                                 onTeamShare = { navController.navigate(RoutesV2.TEAM_SHARE) },
                                 onCompareAthletes = { navController.navigate(RoutesV2.COMPARE_ATHLETES) },
+                                onOpenLeaderboard = { navController.navigate(RoutesV2.LEADERBOARD) },
+                                onOpenRelays = { navController.navigate(RoutesV2.RELAYS) },
+                                onOpenWorkouts = { navController.navigate(RoutesV2.WORKOUTS) },
+                                onOpenCssConverter = { navController.navigate(RoutesV2.CSS_CONVERTER) },
                                 onPaceCalculator = { showPaceCalculator = true },
                                 onLogout = {
                                     viewModel.logout()

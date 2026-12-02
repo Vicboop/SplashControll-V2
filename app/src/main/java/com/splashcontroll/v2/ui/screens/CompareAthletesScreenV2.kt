@@ -8,7 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -73,7 +73,7 @@ fun CompareAthletesScreenV2(
         if (athletes.size < 2) {
             Box(Modifier.fillMaxSize().padding(innerPadding).padding(20.dp), contentAlignment = Alignment.Center) {
                 SplashEmptyState(
-                    icon = Icons.Default.CompareArrows,
+                    icon = Icons.AutoMirrored.Filled.CompareArrows,
                     title = "Precisas de pelo menos 2 atletas",
                     subtitle = "Cria mais atletas para comparar melhores marcas lado a lado por estilo e distância."
                 )

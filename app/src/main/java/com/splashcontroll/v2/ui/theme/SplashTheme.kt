@@ -29,6 +29,7 @@ data class SplashPalette(
     val textMuted: Color,
     val brandPrimary: Color,
     val brandAccent: Color,
+    val brandDeep: Color,
     val aquatic: Color,
     val success: Color,
     val warning: Color,
@@ -41,70 +42,76 @@ data class SplashPalette(
     val timerIdle: Color
 )
 
+// Olympic Pool Blue Light Theme — unmistakable aquatic identity distinct from V1's orange/red
 private val LightPalette = SplashPalette(
     mode = AppThemeMode.LIGHT,
     isDark = false,
-    background = Color(0xFFF6F7FA),
+    background = Color(0xFFF1F6FC),
     surface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFF0F3F8),
+    surfaceVariant = Color(0xFFE6F0FA),
     surfaceElevated = Color(0xFFFFFFFF),
-    border = Color(0xFFE2E7F0),
-    textPrimary = Color(0xFF111827),
-    textSecondary = Color(0xFF4B5563),
-    textMuted = Color(0xFF6B7280),
-    brandPrimary = Color(0xFFD91E36),
-    brandAccent = Color(0xFFFF6B2B),
-    aquatic = Color(0xFF0088A8),
-    success = Color(0xFF15803D),
+    border = Color(0xFFD0E1F5),
+    textPrimary = Color(0xFF0A192F),
+    textSecondary = Color(0xFF334E68),
+    textMuted = Color(0xFF627D98),
+    brandPrimary = Color(0xFF0066CC),
+    brandAccent = Color(0xFF00A8E8),
+    brandDeep = Color(0xFF003566),
+    aquatic = Color(0xFF0096C7),
+    success = Color(0xFF0F9D58),
     warning = Color(0xFFD97706),
-    pbGold = Color(0xFFB45309),
-    error = Color(0xFFDC2626),
+    pbGold = Color(0xFFC27803),
+    error = Color(0xFFD92D20),
     onBrand = Color.White,
-    timerRun = Color(0xFF15803D),
+    timerRun = Color(0xFF0F9D58),
     timerRest = Color(0xFFD97706),
-    timerPause = Color(0xFF0088A8),
-    timerIdle = Color(0xFF64748B)
+    timerPause = Color(0xFF0066CC),
+    timerIdle = Color(0xFF627D98)
 )
 
+// Deep Ocean Abyss Dark Theme
 private val DarkPalette = SplashPalette(
     mode = AppThemeMode.DARK,
     isDark = true,
-    background = Color(0xFF0A1019),
-    surface = Color(0xFF131C2B),
-    surfaceVariant = Color(0xFF1C283C),
-    surfaceElevated = Color(0xFF1E2B40),
-    border = Color(0xFF2B3A52),
-    textPrimary = Color(0xFFF8FAFC),
-    textSecondary = Color(0xFFCBD5E1),
-    textMuted = Color(0xFF94A3B8),
-    brandPrimary = Color(0xFFF43F5E),
-    brandAccent = Color(0xFFFF7A3D),
+    background = Color(0xFF050D1A),
+    surface = Color(0xFF0C1A2E),
+    surfaceVariant = Color(0xFF132743),
+    surfaceElevated = Color(0xFF193254),
+    border = Color(0xFF233E63),
+    textPrimary = Color(0xFFF0F7FF),
+    textSecondary = Color(0xFFBBD4F0),
+    textMuted = Color(0xFF7FA2C7),
+    brandPrimary = Color(0xFF38BDF8),
+    brandAccent = Color(0xFF0EA5E9),
+    brandDeep = Color(0xFF0369A1),
     aquatic = Color(0xFF22D3EE),
     success = Color(0xFF22C55E),
     warning = Color(0xFFF59E0B),
     pbGold = Color(0xFFFACC15),
     error = Color(0xFFF87171),
-    onBrand = Color.White,
+    onBrand = Color(0xFF041322),
     timerRun = Color(0xFF22C55E),
     timerRest = Color(0xFFF59E0B),
     timerPause = Color(0xFF38BDF8),
-    timerIdle = Color(0xFF94A3B8)
+    timerIdle = Color(0xFF7FA2C7)
 )
 
+// Direct-Sunlight High-Contrast Poolside Blue Theme
 private val PoolsidePalette = SplashPalette(
     mode = AppThemeMode.POOLSIDE,
     isDark = false,
     background = Color(0xFFFFFFFF),
     surface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFEFF6FF),
-    surfaceElevated = Color(0xFFF8FAFC),
-    border = Color(0xFF0F172A),
-    textPrimary = Color(0xFF000000),
-    textSecondary = Color(0xFF0F172A),
-    textMuted = Color(0xFF334155),
-    brandPrimary = Color(0xFFC8001A),
-    brandAccent = Color(0xFFE64A00),
-    aquatic = Color(0xFF005F7A),
+    surfaceVariant = Color(0xFFE0F2FE),
+    surfaceElevated = Color(0xFFF0F9FF),
+    border = Color(0xFF001D3D),
+    textPrimary = Color(0xFF000814),
+    textSecondary = Color(0xFF001D3D),
+    textMuted = Color(0xFF1E3A5F),
+    brandPrimary = Color(0xFF004C99),
+    brandAccent = Color(0xFF0077B6),
+    brandDeep = Color(0xFF001D3D),
+    aquatic = Color(0xFF005F73),
     success = Color(0xFF0B6E2E),
     warning = Color(0xFFB45309),
     pbGold = Color(0xFF92400E),
@@ -112,8 +119,8 @@ private val PoolsidePalette = SplashPalette(
     onBrand = Color.White,
     timerRun = Color(0xFF0B6E2E),
     timerRest = Color(0xFFC2410C),
-    timerPause = Color(0xFF0369A1),
-    timerIdle = Color(0xFF0F172A)
+    timerPause = Color(0xFF004C99),
+    timerIdle = Color(0xFF001D3D)
 )
 
 val LocalSplashColors = staticCompositionLocalOf { LightPalette }
@@ -152,7 +159,7 @@ fun SplashV2Theme(
             primary = palette.brandPrimary,
             onPrimary = palette.onBrand,
             secondary = palette.aquatic,
-            onSecondary = Color.Black,
+            onSecondary = Color(0xFF041322),
             tertiary = palette.brandAccent,
             background = palette.background,
             onBackground = palette.textPrimary,
@@ -203,11 +210,11 @@ fun strokeLabelPt(style: String): String = when (style.trim()) {
 }
 
 fun strokeColor(style: String): Color = when (style.trim()) {
-    "Freestyle" -> Color(0xFF0088A8)
-    "Backstroke" -> Color(0xFF2563EB)
-    "Breaststroke" -> Color(0xFF16A34A)
-    "Butterfly" -> Color(0xFFD91E36)
-    "Medley" -> Color(0xFF9333EA)
-    "Open Water" -> Color(0xFF0D9488)
-    else -> Color(0xFF64748B)
+    "Freestyle" -> Color(0xFF0077CC)
+    "Backstroke" -> Color(0xFF00A8E8)
+    "Breaststroke" -> Color(0xFF0D9488)
+    "Butterfly" -> Color(0xFF4F46E5)
+    "Medley" -> Color(0xFF7C3AED)
+    "Open Water" -> Color(0xFF0284C7)
+    else -> Color(0xFF475569)
 }

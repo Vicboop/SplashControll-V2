@@ -228,6 +228,13 @@ fun ProfileV2Screen(
                     )
                     HorizontalDivider(color = SplashTheme.colors.border)
                     PrefToggleRow(
+                        title = "Sinais sonoros de piscina",
+                        subtitle = "Bipes na contagem em onda, parciais e fim de descanso.",
+                        checked = prefs.soundEnabled,
+                        onCheckedChange = { v -> AppPreferencesStore.update { it.copy(soundEnabled = v) } }
+                    )
+                    HorizontalDivider(color = SplashTheme.colors.border)
+                    PrefToggleRow(
                         title = "Tocar no cronómetro para Parcial",
                         subtitle = "Enquanto corre, tocar nos números regista um parcial.",
                         checked = prefs.tapCardForLap,

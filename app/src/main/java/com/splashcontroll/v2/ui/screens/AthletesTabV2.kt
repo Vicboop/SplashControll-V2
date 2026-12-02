@@ -10,6 +10,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.MergeType
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -158,12 +162,12 @@ fun AthletesTabV2(
                             DropdownMenu(expanded = showOverflowMenu, onDismissRequest = { showOverflowMenu = false }) {
                                 DropdownMenuItem(
                                     text = { Text("Comparar atletas") },
-                                    leadingIcon = { Icon(Icons.Default.CompareArrows, contentDescription = null) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = null) },
                                     onClick = { showOverflowMenu = false; onCompareAthletes() }
                                 )
                                 DropdownMenuItem(
                                     text = { Text("Unir atletas duplicados") },
-                                    leadingIcon = { Icon(Icons.Default.MergeType, contentDescription = null) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.MergeType, contentDescription = null) },
                                     onClick = { showOverflowMenu = false; showMergeDialog = true }
                                 )
                                 DropdownMenuItem(
@@ -697,6 +701,10 @@ fun SettingsTabV2(
     onCreateAthlete: () -> Unit,
     onTeamShare: () -> Unit,
     onCompareAthletes: () -> Unit,
+    onOpenLeaderboard: () -> Unit,
+    onOpenRelays: () -> Unit,
+    onOpenWorkouts: () -> Unit,
+    onOpenCssConverter: () -> Unit,
     onPaceCalculator: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -779,9 +787,17 @@ fun SettingsTabV2(
             SplashSectionHeader("Ferramentas & Equipa")
             Spacer(Modifier.height(6.dp))
             SplashCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                SettingsRowItem("Rankings & Pontos AQUA", Icons.Default.EmojiEvents, SplashTheme.colors.pbGold, onClick = onOpenLeaderboard)
+                HorizontalDivider(color = SplashTheme.colors.border)
+                SettingsRowItem("Estafetas Inteligentes (4×)", Icons.Default.Diversity3, SplashTheme.colors.brandPrimary, onClick = onOpenRelays)
+                HorizontalDivider(color = SplashTheme.colors.border)
+                SettingsRowItem("Planos de Treino", Icons.AutoMirrored.Filled.PlaylistPlay, SplashTheme.colors.aquatic, onClick = onOpenWorkouts)
+                HorizontalDivider(color = SplashTheme.colors.border)
+                SettingsRowItem("Zonas CSS & Conversor 25m/50m", Icons.Default.Speed, SplashTheme.colors.success, onClick = onOpenCssConverter)
+                HorizontalDivider(color = SplashTheme.colors.border)
                 SettingsRowItem("Calculadora de ritmo e parciais", Icons.Default.Calculate, SplashTheme.colors.aquatic, onClick = onPaceCalculator)
                 HorizontalDivider(color = SplashTheme.colors.border)
-                SettingsRowItem("Comparar dois atletas", Icons.Default.CompareArrows, SplashTheme.colors.warning, onClick = onCompareAthletes)
+                SettingsRowItem("Comparar dois atletas", Icons.AutoMirrored.Filled.CompareArrows, SplashTheme.colors.warning, onClick = onCompareAthletes)
                 if (isCoach) {
                     HorizontalDivider(color = SplashTheme.colors.border)
                     SettingsRowItem("Criar novo atleta", Icons.Default.PersonAdd, SplashTheme.colors.brandPrimary, onClick = onCreateAthlete)
@@ -813,7 +829,7 @@ fun SettingsTabV2(
 
         // Session & Danger Zone
         item {
-            SplashSecondaryButton(text = "Terminar sessão", icon = Icons.Default.Logout, onClick = onLogout)
+            SplashSecondaryButton(text = "Terminar sessão", icon = Icons.AutoMirrored.Filled.Logout, onClick = onLogout)
             Spacer(Modifier.height(8.dp))
             TextButton(
                 onClick = { showDeactivateDialog = true },

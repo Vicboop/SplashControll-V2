@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -50,6 +52,10 @@ fun DashboardTabV2(
     onOpenAthletes: (showGroups: Boolean) -> Unit,
     onOpenCreateAthlete: () -> Unit,
     onOpenCompareAthletes: () -> Unit,
+    onOpenLeaderboard: () -> Unit,
+    onOpenRelays: () -> Unit,
+    onOpenWorkouts: () -> Unit,
+    onOpenCssConverter: () -> Unit,
     onOpenTeamShare: () -> Unit,
     onOpenAthleteDetails: (String) -> Unit,
     onOpenCalendarDate: (String) -> Unit
@@ -103,6 +109,17 @@ fun DashboardTabV2(
         Triple(latestDate, meters, items.size to blocks)
     }
 
+    // For Athlete accounts: personal spotlight
+    val selfAthlete = remember(athletes, user, isCoach) {
+        if (!isCoach) athletes.firstOrNull { it.id == user?.id } ?: athletes.firstOrNull() else null
+    }
+    val selfAqua = remember(selfAthlete, prefs.defaultPoolMeters) {
+        selfAthlete?.let {
+            val c = if (prefs.defaultPoolMeters == 50) PoolCourse.LCM_50 else PoolCourse.SCM_25
+            AquaPointsCalculator.bestAquaScoreForAthlete(it, c)
+        }
+    }
+
     var chartModeWeek by remember { mutableStateOf(true) }
 
     PullToRefreshBox(
@@ -117,219 +134,232 @@ fun DashboardTabV2(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // ── Hero Greeting Header ─────────────────────────────────────────
+            // ── Olympic Blue Hero Banner Header ──────────────────────────────
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable(onClick = onOpenProfile)
-                            .padding(vertical = 4.dp)
-                    ) {
-                        SplashAvatar(
-                            name = user?.name.orEmpty(),
-                            photoBase64 = user?.photoBase64,
-                            size = 48.dp
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color.Transparent,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(SplashTheme.colors.brandDeep, SplashTheme.colors.brandPrimary, SplashTheme.colors.brandAccent)
+                            )
                         )
-                        Column {
-                            Text(
-                                text = todayLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = SplashTheme.colors.textMuted
-                            )
-                            Text(
-                                text = "$greeting, ${user?.name?.substringBefore(" ")?.ifBlank { "Treinador" } ?: "Treinador"}",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = SplashTheme.colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        IconButton(onClick = onOpenPaceCalculator) {
-                            Icon(
-                                Icons.Default.Calculate,
-                                contentDescription = "Calculadora de ritmo",
-                                tint = SplashTheme.colors.aquatic
-                            )
-                        }
-                        IconButton(onClick = {
-                            val next = when (prefs.themeMode) {
-                                AppThemeMode.LIGHT -> AppThemeMode.DARK
-                                AppThemeMode.DARK -> AppThemeMode.POOLSIDE
-                                AppThemeMode.POOLSIDE -> AppThemeMode.LIGHT
-                            }
-                            AppPreferencesStore.update { it.copy(themeMode = next) }
-                        }) {
-                            val icon = when (prefs.themeMode) {
-                                AppThemeMode.LIGHT -> Icons.Default.DarkMode
-                                AppThemeMode.DARK -> Icons.Default.WbSunny
-                                AppThemeMode.POOLSIDE -> Icons.Default.LightMode
-                            }
-                            Icon(icon, contentDescription = "Mudar tema", tint = SplashTheme.colors.textPrimary)
-                        }
-                    }
-                }
-            }
-
-            // ── Quick Actions Strip ──────────────────────────────────────────
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    item {
-                        QuickActionPill("Cronometrar", Icons.Default.Timer, SplashTheme.colors.brandPrimary) {
-                            onOpenTimer(null)
-                        }
-                    }
-                    if (isCoach) {
-                        item {
-                            QuickActionPill("Novo Atleta", Icons.Default.PersonAdd, SplashTheme.colors.aquatic) {
-                                onOpenCreateAthlete()
-                            }
-                        }
-                        item {
-                            QuickActionPill("Comparar", Icons.Default.CompareArrows, SplashTheme.colors.warning) {
-                                onOpenCompareAthletes()
-                            }
-                        }
-                        item {
-                            QuickActionPill("Link Equipa", Icons.Default.Share, SplashTheme.colors.success) {
-                                onOpenTeamShare()
-                            }
-                        }
-                    }
-                    item {
-                        QuickActionPill("Ritmo / Parciais", Icons.Default.Calculate, SplashTheme.colors.pbGold) {
-                            onOpenPaceCalculator()
-                        }
-                    }
-                }
-            }
-
-            // ── Interactive KPI Grid (2x2) ───────────────────────────────────
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    KpiStatCard(
-                        label = if (isCoach) "Atletas" else "Perfil",
-                        value = "${athletes.size}",
-                        icon = Icons.Default.Groups,
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable(onClick = onOpenProfile)
+                            ) {
+                                SplashAvatar(
+                                    name = user?.name.orEmpty(),
+                                    photoBase64 = user?.photoBase64,
+                                    size = 48.dp,
+                                    accentColor = Color.White
+                                )
+                                Column {
+                                    Text(
+                                        text = todayLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White.copy(alpha = 0.8f)
+                                    )
+                                    Text(
+                                        text = "$greeting, ${user?.name?.substringBefore(" ")?.ifBlank { if (isCoach) "Treinador" else "Atleta" } ?: "Treinador"}",
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Row {
+                                IconButton(onClick = onOpenPaceCalculator) {
+                                    Icon(Icons.Default.Calculate, contentDescription = "Ritmo", tint = Color.White)
+                                }
+                                IconButton(onClick = {
+                                    val next = when (prefs.themeMode) {
+                                        AppThemeMode.LIGHT -> AppThemeMode.DARK
+                                        AppThemeMode.DARK -> AppThemeMode.POOLSIDE
+                                        AppThemeMode.POOLSIDE -> AppThemeMode.LIGHT
+                                    }
+                                    AppPreferencesStore.update { it.copy(themeMode = next) }
+                                }) {
+                                    val icon = when (prefs.themeMode) {
+                                        AppThemeMode.LIGHT -> Icons.Default.DarkMode
+                                        AppThemeMode.DARK -> Icons.Default.WbSunny
+                                        AppThemeMode.POOLSIDE -> Icons.Default.LightMode
+                                    }
+                                    Icon(icon, contentDescription = "Tema", tint = Color.White)
+                                }
+                            }
+                        }
+
+                        // Compact Hero Stats Row inside blue card
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White.copy(alpha = 0.14f))
+                                .padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            if (isCoach) {
+                                HeroStat("${athletes.size}", "Atletas") { onOpenAthletes(false) }
+                                HeroStat("${groups.size}", "Grupos") { onOpenAthletes(true) }
+                            } else {
+                                HeroStat(selfAqua?.let { "${it.first}" } ?: "—", "Pts AQUA") { selfAthlete?.let { onOpenAthleteDetails(it.id) } }
+                                HeroStat("${selfAthlete?.goals?.size ?: 0}", "Objetivos") { selfAthlete?.let { onOpenAthleteDetails(it.id) } }
+                            }
+                            HeroStat("$thisWeekDays d", "Semana") { onOpenCalendarDate(formatCalendarDdMmYyyy(Calendar.getInstance())) }
+                            HeroStat("${thisWeekMeters}m", "Volume") { chartModeWeek = !chartModeWeek }
+                        }
+                    }
+                }
+            }
+
+            // ── Pro Aquatic Hub (2x2 Flagship Tools Grid!) ───────────────────
+            item {
+                SplashSectionHeader("Centro Técnico V2")
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ProToolTile(
+                        title = "Rankings AQUA",
+                        subtitle = "Pódio & pontos FINA",
+                        icon = Icons.Default.EmojiEvents,
+                        accent = SplashTheme.colors.pbGold,
+                        modifier = Modifier.weight(1f),
+                        onClick = onOpenLeaderboard
+                    )
+                    ProToolTile(
+                        title = "Estafetas",
+                        subtitle = "Formação ótima 4×",
+                        icon = Icons.Default.Diversity3,
                         accent = SplashTheme.colors.brandPrimary,
                         modifier = Modifier.weight(1f),
-                        onClick = { onOpenAthletes(false) }
-                    )
-                    KpiStatCard(
-                        label = "Grupos",
-                        value = "${groups.size}",
-                        icon = Icons.Default.Diversity3,
-                        accent = SplashTheme.colors.aquatic,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onOpenAthletes(true) }
+                        onClick = onOpenRelays
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    KpiStatCard(
-                        label = "Treinos (semana)",
-                        value = "$thisWeekDays dias",
-                        icon = Icons.Default.CalendarToday,
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ProToolTile(
+                        title = "Planos de Treino",
+                        subtitle = "Séries → Cronómetro",
+                        icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                        accent = SplashTheme.colors.aquatic,
+                        modifier = Modifier.weight(1f),
+                        onClick = onOpenWorkouts
+                    )
+                    ProToolTile(
+                        title = "CSS & 25m/50m",
+                        subtitle = "5 zonas + conversor",
+                        icon = Icons.Default.Speed,
                         accent = SplashTheme.colors.success,
                         modifier = Modifier.weight(1f),
-                        onClick = { onOpenCalendarDate(formatCalendarDdMmYyyy(Calendar.getInstance())) }
+                        onClick = onOpenCssConverter
                     )
-                    val deltaText = if (prevWeekMeters > 0) {
-                        val pct = (((thisWeekMeters - prevWeekMeters).toDouble() / prevWeekMeters) * 100).toInt()
-                        if (pct >= 0) "+$pct%" else "$pct%"
-                    } else null
-                    KpiStatCard(
-                        label = "Volume semanal",
-                        value = "${thisWeekMeters}m",
-                        badge = deltaText,
-                        icon = Icons.Default.Pool,
-                        accent = SplashTheme.colors.brandAccent,
-                        modifier = Modifier.weight(1f),
-                        onClick = { chartModeWeek = !chartModeWeek }
-                    )
+                }
+            }
+
+            // ── Secondary Quick Strip ────────────────────────────────────────
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        QuickActionPill("Cronometrar", Icons.Default.Timer, SplashTheme.colors.brandPrimary) { onOpenTimer(null) }
+                    }
+                    if (isCoach) {
+                        item {
+                            QuickActionPill("Novo Atleta", Icons.Default.PersonAdd, SplashTheme.colors.aquatic) { onOpenCreateAthlete() }
+                        }
+                        item {
+                            QuickActionPill("Comparar 2", Icons.AutoMirrored.Filled.CompareArrows, SplashTheme.colors.warning) { onOpenCompareAthletes() }
+                        }
+                        item {
+                            QuickActionPill("Link Equipa", Icons.Default.Public, SplashTheme.colors.success) { onOpenTeamShare() }
+                        }
+                    }
+                    item {
+                        QuickActionPill("Parciais", Icons.Default.Calculate, SplashTheme.colors.pbGold) { onOpenPaceCalculator() }
+                    }
+                }
+            }
+
+            // ── Athlete Personal Goals Spotlight (Athlete accounts) ──────────
+            if (selfAthlete != null && selfAthlete.goals.isNotEmpty()) {
+                item {
+                    SplashCard(onClick = { onOpenAthleteDetails(selfAthlete.id) }) {
+                        Text("OS MEUS OBJETIVOS", style = MaterialTheme.typography.labelMedium, color = SplashTheme.colors.brandPrimary)
+                        Spacer(Modifier.height(8.dp))
+                        selfAthlete.goals.take(3).forEach { goal ->
+                            val st = goal["style"].orEmpty()
+                            val dist = goal["distance"].orEmpty()
+                            val t = goal["time"].orEmpty()
+                            val m = parseDistanceMeters(dist)
+                            val prog = computeGoalProgress(
+                                parseSwimTimeMillis(t) ?: 0L,
+                                if (m != null) selfAthlete.personalBestMillis(st, m) else null
+                            )
+                            Column(modifier = Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("$dist ${strokeLabelPt(st)} ($t)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(prog.statusLabelPt, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (prog.achieved) SplashTheme.colors.success else SplashTheme.colors.brandPrimary)
+                                }
+                                LinearProgressIndicator(
+                                    progress = { prog.progressFraction },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                                    color = if (prog.achieved) SplashTheme.colors.success else SplashTheme.colors.brandPrimary,
+                                    trackColor = SplashTheme.colors.surfaceVariant
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
             // ── Today's Schedule (Actionable!) ───────────────────────────────
             if (todayGroups.isNotEmpty()) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(SplashTheme.colors.brandPrimary, SplashTheme.colors.brandAccent)
-                                )
-                            )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                    SplashCard(borderColor = SplashTheme.colors.brandPrimary) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.Schedule, contentDescription = null, tint = SplashTheme.colors.brandPrimary, modifier = Modifier.size(18.dp))
+                            Text("TREINOS AGENDADOS HOJE", style = MaterialTheme.typography.labelMedium, color = SplashTheme.colors.brandPrimary)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        todayGroups.forEach { group ->
+                            val slots = group.schedule.filter { matchesScheduleDay(it.day, todayDow) }.joinToString(" · ") { it.time }
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(SplashTheme.colors.surfaceVariant)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.Schedule, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                Text(
-                                    "TREINOS AGENDADOS HOJE",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White.copy(alpha = 0.9f),
-                                    letterSpacing = 1.sp
-                                )
-                            }
-                            todayGroups.forEach { group ->
-                                val slots = group.schedule.filter { matchesScheduleDay(it.day, todayDow) }
-                                    .joinToString(" · ") { it.time }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(Color.White.copy(alpha = 0.16f))
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(group.name, fontWeight = FontWeight.Black, color = Color.White, fontSize = 15.sp)
-                                        Text(
-                                            "$slots · ${group.athleteIds.size} atletas",
-                                            color = Color.White.copy(alpha = 0.88f),
-                                            fontSize = 12.sp
-                                        )
-                                    }
-                                    if (isCoach) {
-                                        FilledTonalButton(
-                                            onClick = { onOpenTimer(group.id) },
-                                            colors = ButtonDefaults.filledTonalButtonColors(
-                                                containerColor = Color.White,
-                                                contentColor = SplashTheme.colors.brandPrimary
-                                            ),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                                        ) {
-                                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("Cronometrar", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                        }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(group.name, fontWeight = FontWeight.Black, color = SplashTheme.colors.textPrimary, fontSize = 15.sp)
+                                    Text("$slots · ${group.athleteIds.size} atletas", color = SplashTheme.colors.textSecondary, fontSize = 12.sp)
+                                }
+                                if (isCoach) {
+                                    Button(
+                                        onClick = { onOpenTimer(group.id) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = SplashTheme.colors.brandPrimary),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Cronometrar", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
                                 }
                             }
@@ -354,6 +384,10 @@ fun DashboardTabV2(
             // ── Activity Bar Chart (Real Current Week / 4-Week Toggle) ───────
             if (athletes.any { it.trainingHistory.isNotEmpty() }) {
                 item {
+                    val deltaText = if (prevWeekMeters > 0) {
+                        val pct = (((thisWeekMeters - prevWeekMeters).toDouble() / prevWeekMeters) * 100).toInt()
+                        if (pct >= 0) "+$pct% vs sem. ant." else "$pct% vs sem. ant."
+                    } else null
                     SplashCard {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -367,27 +401,25 @@ fun DashboardTabV2(
                                     style = MaterialTheme.typography.titleMedium,
                                     color = SplashTheme.colors.textPrimary
                                 )
+                                if (deltaText != null) {
+                                    Text(
+                                        deltaText,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (deltaText.startsWith("+")) SplashTheme.colors.success else SplashTheme.colors.error
+                                    )
+                                }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                FilterChip(
-                                    selected = chartModeWeek,
-                                    onClick = { chartModeWeek = true },
-                                    label = { Text("7D", fontSize = 11.sp) }
-                                )
-                                FilterChip(
-                                    selected = !chartModeWeek,
-                                    onClick = { chartModeWeek = false },
-                                    label = { Text("4S", fontSize = 11.sp) }
-                                )
+                                FilterChip(selected = chartModeWeek, onClick = { chartModeWeek = true }, label = { Text("7D", fontSize = 11.sp) })
+                                FilterChip(selected = !chartModeWeek, onClick = { chartModeWeek = false }, label = { Text("4S", fontSize = 11.sp) })
                             }
                         }
                         Spacer(Modifier.height(14.dp))
                         if (chartModeWeek) {
                             val maxM = (weekActivity.maxOfOrNull { it.totalMeters } ?: 0).coerceAtLeast(100)
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(128.dp),
+                                modifier = Modifier.fillMaxWidth().height(128.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.Bottom
                             ) {
@@ -419,7 +451,7 @@ fun DashboardTabV2(
                                                 .background(
                                                     when {
                                                         bucket.isToday -> SplashTheme.colors.brandPrimary
-                                                        bucket.totalMeters > 0 -> SplashTheme.colors.aquatic
+                                                        bucket.totalMeters > 0 -> SplashTheme.colors.brandAccent
                                                         else -> SplashTheme.colors.surfaceVariant
                                                     }
                                                 )
@@ -437,9 +469,7 @@ fun DashboardTabV2(
                         } else {
                             val maxM = (fourWeekTrend.maxOfOrNull { it.totalMeters } ?: 0).coerceAtLeast(100)
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(128.dp),
+                                modifier = Modifier.fillMaxWidth().height(128.dp),
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = Alignment.Bottom
                             ) {
@@ -451,27 +481,17 @@ fun DashboardTabV2(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Bottom
                                     ) {
-                                        TabularTimeText(
-                                            text = "${bucket.totalMeters}m",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = SplashTheme.colors.textMuted
-                                        )
+                                        TabularTimeText("${bucket.totalMeters}m", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = SplashTheme.colors.textMuted)
                                         Spacer(Modifier.height(4.dp))
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth(0.45f)
                                                 .height((ratio * 78f).coerceAtLeast(6f).dp)
                                                 .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                                                .background(if (isCurrent) SplashTheme.colors.brandPrimary else SplashTheme.colors.aquatic.copy(alpha = 0.7f))
+                                                .background(if (isCurrent) SplashTheme.colors.brandPrimary else SplashTheme.colors.brandAccent.copy(alpha = 0.65f))
                                         )
                                         Spacer(Modifier.height(6.dp))
-                                        Text(
-                                            text = bucket.label,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isCurrent) FontWeight.Black else FontWeight.SemiBold,
-                                            color = if (isCurrent) SplashTheme.colors.brandPrimary else SplashTheme.colors.textSecondary
-                                        )
+                                        Text(bucket.label, fontSize = 12.sp, fontWeight = if (isCurrent) FontWeight.Black else FontWeight.SemiBold, color = if (isCurrent) SplashTheme.colors.brandPrimary else SplashTheme.colors.textSecondary)
                                     }
                                 }
                             }
@@ -480,24 +500,16 @@ fun DashboardTabV2(
                 }
             }
 
-            // ── Last Training Card (Interactive!) ────────────────────────────
+            // ── Last Training Card ───────────────────────────────────────────
             if (lastTrainingInfo != null) {
                 val (dateStr, totalM, counts) = lastTrainingInfo
                 item {
                     SplashCard(onClick = { onOpenCalendarDate(dateStr) }) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("ÚLTIMO TREINO REGISTADO", style = MaterialTheme.typography.labelSmall, color = SplashTheme.colors.brandPrimary)
                                 Text(dateStr, style = MaterialTheme.typography.titleLarge, color = SplashTheme.colors.textPrimary)
-                                Text(
-                                    "${totalM}m · ${counts.first} registos · ${counts.second} séries",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = SplashTheme.colors.textSecondary
-                                )
+                                Text("${totalM}m · ${counts.first} registos · ${counts.second} séries", style = MaterialTheme.typography.bodyMedium, color = SplashTheme.colors.textSecondary)
                             }
                             Icon(Icons.Default.ChevronRight, contentDescription = null, tint = SplashTheme.colors.textMuted)
                         }
@@ -507,9 +519,7 @@ fun DashboardTabV2(
 
             // ── Recent Personal Bests Spotlight ──────────────────────────────
             if (recentPbs.isNotEmpty()) {
-                item {
-                    SplashSectionHeader("Recordes recentes")
-                }
+                item { SplashSectionHeader("Recordes recentes", actionText = "Rankings", onAction = onOpenLeaderboard) }
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(recentPbs) { pb ->
@@ -522,37 +532,18 @@ fun DashboardTabV2(
                                     .clip(RoundedCornerShape(18.dp))
                                     .clickable { onOpenAthleteDetails(pb.athleteId) }
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         SplashAvatar(pb.athleteName, pb.photoBase64, size = 32.dp, accentColor = strokeColor(pb.style))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(pb.athleteName, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = SplashTheme.colors.textPrimary)
                                             Text(pb.date, fontSize = 11.sp, color = SplashTheme.colors.textMuted)
                                         }
                                     }
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.Bottom
-                                    ) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                                         Column {
-                                            Text(
-                                                "${pb.meters}m ${strokeLabelPt(pb.style)}",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = strokeColor(pb.style)
-                                            )
-                                            Text(
-                                                if (pb.isRace) "Prova" else "Treino",
-                                                fontSize = 10.sp,
-                                                color = if (pb.isRace) SplashTheme.colors.pbGold else SplashTheme.colors.textMuted
-                                            )
+                                            Text("${pb.meters}m ${strokeLabelPt(pb.style)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = strokeColor(pb.style))
+                                            Text(if (pb.isRace) "Prova" else "Treino", fontSize = 10.sp, color = if (pb.isRace) SplashTheme.colors.pbGold else SplashTheme.colors.textMuted)
                                         }
                                         TabularTimeText(pb.timeText, fontSize = 17.sp, color = SplashTheme.colors.textPrimary)
                                     }
@@ -570,11 +561,7 @@ fun DashboardTabV2(
                     SplashCard {
                         Text("DISTRIBUIÇÃO POR ESTILO", style = MaterialTheme.typography.labelMedium, color = SplashTheme.colors.textMuted)
                         Spacer(Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(18.dp)
-                        ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                             Canvas(modifier = Modifier.size(96.dp)) {
                                 var startAngle = -90f
                                 val strokePx = 14.dp.toPx()
@@ -597,11 +584,7 @@ fun DashboardTabV2(
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 styleCounts.forEach { (style, count) ->
                                     val pct = (count * 100) / total
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Box(Modifier.size(10.dp).clip(CircleShape).background(strokeColor(style)))
                                             Text(strokeLabelPt(style), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SplashTheme.colors.textPrimary)
@@ -614,56 +597,46 @@ fun DashboardTabV2(
                     }
                 }
             }
-
-            // ── Quick Athletes Strip ─────────────────────────────────────────
-            if (athletes.isNotEmpty() && isCoach) {
-                item {
-                    SplashSectionHeader(
-                        title = "Atletas",
-                        actionText = "Ver todos",
-                        onAction = { onOpenAthletes(false) }
-                    )
-                }
-                item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(athletes.take(12), key = { it.id }) { athlete ->
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = SplashTheme.colors.surface,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, SplashTheme.colors.border),
-                                modifier = Modifier
-                                    .width(124.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { onOpenAthleteDetails(athlete.id) }
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    SplashAvatar(athlete.name, athlete.photoBase64, size = 44.dp)
-                                    Text(
-                                        athlete.name.substringBefore(" "),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        color = SplashTheme.colors.textPrimary
-                                    )
-                                    Text(
-                                        strokeLabelPt(athlete.mainStyle).ifBlank { "Nadador" },
-                                        fontSize = 11.sp,
-                                        color = SplashTheme.colors.textMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
         }
+    }
+}
+
+@Composable
+private fun HeroStat(value: String, label: String, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+    ) {
+        TabularTimeText(value, fontSize = 16.sp, color = Color.White)
+        Text(label, fontSize = 10.sp, color = Color.White.copy(alpha = 0.82f), fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun ProToolTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accent: Color,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    SplashCard(modifier = modifier, onClick = onClick, contentPadding = PaddingValues(14.dp)) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(accent.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium, color = SplashTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, fontSize = 11.sp, color = SplashTheme.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -673,62 +646,15 @@ private fun QuickActionPill(label: String, icon: ImageVector, accent: Color, onC
         shape = RoundedCornerShape(14.dp),
         color = accent.copy(alpha = 0.12f),
         border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.28f)),
-        modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+        modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-            Text(label, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SplashTheme.colors.textPrimary)
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(17.dp))
+            Text(label, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = SplashTheme.colors.textPrimary)
         }
-    }
-}
-
-@Composable
-private fun KpiStatCard(
-    label: String,
-    value: String,
-    icon: ImageVector,
-    accent: Color,
-    modifier: Modifier = Modifier,
-    badge: String? = null,
-    onClick: () -> Unit
-) {
-    SplashCard(
-        modifier = modifier,
-        onClick = onClick,
-        contentPadding = PaddingValues(14.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(accent.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-            }
-            if (badge != null) {
-                val positive = badge.startsWith("+")
-                Text(
-                    text = badge,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Black,
-                    color = if (positive) SplashTheme.colors.success else SplashTheme.colors.error
-                )
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        TabularTimeText(value, fontSize = 20.sp, color = SplashTheme.colors.textPrimary)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = SplashTheme.colors.textMuted)
     }
 }

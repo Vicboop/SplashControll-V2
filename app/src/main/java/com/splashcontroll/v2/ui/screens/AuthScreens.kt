@@ -6,7 +6,13 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,7 +38,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -54,12 +63,19 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SplashV2Screen(onFinished: () -> Unit) {
     val alpha = remember { Animatable(0f) }
-    val scale = remember { Animatable(0.88f) }
+    val scale = remember { Animatable(0.86f) }
+    val waveTransition = rememberInfiniteTransition(label = "waves")
+    val wavePhase by waveTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+        label = "wavePhase"
+    )
 
     LaunchedEffect(Unit) {
-        launch { alpha.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
-        launch { scale.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
-        delay(650)
+        launch { alpha.animateTo(1f, tween(480, easing = FastOutSlowInEasing)) }
+        launch { scale.animateTo(1f, tween(480, easing = FastOutSlowInEasing)) }
+        delay(800)
         onFinished()
     }
 
@@ -67,27 +83,52 @@ fun SplashV2Screen(onFinished: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF0A1628), Color(0xFF17253D), Color(0xFFD91E36))
+                Brush.verticalGradient(
+                    listOf(Color(0xFF001D3D), Color(0xFF004E98), Color(0xFF0096C7))
                 )
             ),
         contentAlignment = Alignment.Center
     ) {
+        // Animated aquatic pool waves
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            fun drawWave(baseY: Float, amp: Float, phaseShift: Float, color: Color) {
+                val p = Path().apply {
+                    moveTo(0f, h)
+                    lineTo(0f, baseY)
+                    val steps = 36
+                    for (i in 0..steps) {
+                        val x = (w * i) / steps
+                        val rad = (i.toFloat() / steps) * (2f * PI.toFloat()) + wavePhase + phaseShift
+                        val y = baseY + sin(rad) * amp
+                        lineTo(x, y)
+                    }
+                    lineTo(w, h)
+                    close()
+                }
+                drawPath(p, color = color)
+            }
+            drawWave(h * 0.72f, 26f, 0f, Color.White.copy(alpha = 0.08f))
+            drawWave(h * 0.78f, 22f, 1.8f, Color(0xFF38BDF8).copy(alpha = 0.16f))
+            drawWave(h * 0.85f, 18f, 3.4f, Color.White.copy(alpha = 0.14f))
+        }
+
         Column(
             modifier = Modifier
                 .alpha(alpha.value)
                 .scale(scale.value),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(88.dp)
+                    .size(92.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.14f)),
+                    .background(Color.White.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Pool, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
+                Icon(Icons.Default.Pool, contentDescription = null, tint = Color.White, modifier = Modifier.size(50.dp))
             }
             Text(
                 text = "SPLASHCONTROLL",
@@ -98,15 +139,15 @@ fun SplashV2Screen(onFinished: () -> Unit) {
             )
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = Color.White.copy(alpha = 0.18f)
+                color = Color(0xFF38BDF8).copy(alpha = 0.28f)
             ) {
                 Text(
-                    text = "VERSÃO 2 · PERFORMANCE",
-                    fontWeight = FontWeight.Bold,
+                    text = "AQUATIC PRO · V2",
+                    fontWeight = FontWeight.Black,
                     fontSize = 11.sp,
-                    letterSpacing = 2.sp,
+                    letterSpacing = 2.2.sp,
                     color = Color.White,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                 )
             }
         }
