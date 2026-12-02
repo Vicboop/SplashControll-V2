@@ -2,7 +2,12 @@ package com.splashcontroll.v2.navigation
 
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -59,6 +64,8 @@ object RoutesV2 {
         "athlete_details/${Uri.encode(athleteId)}?tab=$tab&style=${Uri.encode(style)}&meters=$meters"
 }
 
+private val FastSlideEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
 @Composable
 fun NavGraphV2() {
     val navController = rememberNavController()
@@ -79,7 +86,7 @@ fun NavGraphV2() {
         )
     }
 
-    // Solid theme background + smooth horizontal slide transitions (eliminates white flash completely!)
+    // Solid theme background + snappy Material 3 Shared-Axis slide transitions (zero white flash!)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -88,10 +95,30 @@ fun NavGraphV2() {
         NavHost(
             navController = navController,
             startDestination = RoutesV2.SPLASH,
-            enterTransition = { slideInHorizontally(animationSpec = tween(220)) { fullWidth -> fullWidth } },
-            exitTransition = { slideOutHorizontally(animationSpec = tween(220)) { fullWidth -> -fullWidth / 3 } },
-            popEnterTransition = { slideInHorizontally(animationSpec = tween(220)) { fullWidth -> -fullWidth / 3 } },
-            popExitTransition = { slideOutHorizontally(animationSpec = tween(220)) { fullWidth -> fullWidth } }
+            enterTransition = {
+                if (initialState.destination.route == RoutesV2.SPLASH) {
+                    fadeIn(animationSpec = tween(110, easing = FastSlideEasing))
+                } else {
+                    fadeIn(animationSpec = tween(110, easing = FastSlideEasing)) +
+                        slideInHorizontally(animationSpec = tween(140, easing = FastSlideEasing)) { w -> w / 5 }
+                }
+            },
+            exitTransition = {
+                if (initialState.destination.route == RoutesV2.SPLASH) {
+                    fadeOut(animationSpec = tween(80, easing = FastOutLinearInEasing))
+                } else {
+                    fadeOut(animationSpec = tween(85, easing = FastOutLinearInEasing)) +
+                        slideOutHorizontally(animationSpec = tween(120, easing = FastSlideEasing)) { w -> -w / 10 }
+                }
+            },
+            popEnterTransition = {
+                fadeIn(animationSpec = tween(110, easing = FastSlideEasing)) +
+                    slideInHorizontally(animationSpec = tween(140, easing = FastSlideEasing)) { w -> -w / 5 }
+            },
+            popExitTransition = {
+                fadeOut(animationSpec = tween(85, easing = FastOutLinearInEasing)) +
+                    slideOutHorizontally(animationSpec = tween(120, easing = FastSlideEasing)) { w -> w / 10 }
+            }
         ) {
         composable(RoutesV2.SPLASH) {
             SplashV2Screen(
@@ -286,7 +313,7 @@ fun NavGraphV2() {
                         navItems.forEach { (idx, label, icon) ->
                             NavigationBarItem(
                                 selected = selectedTab == idx,
-                                onClick = { selectedTab = idx },
+                                onClick = { if (selectedTab != idx) selectedTab = idx },
                                 icon = { Icon(icon, contentDescription = label) },
                                 label = {
                                     Text(
@@ -325,8 +352,14 @@ fun NavGraphV2() {
                             targetState = selectedTab,
                             transitionSpec = {
                                 val forward = targetState >= initialState
-                                slideInHorizontally(animationSpec = tween(200)) { w -> if (forward) w / 4 else -w / 4 } togetherWith
-                                    slideOutHorizontally(animationSpec = tween(200)) { w -> if (forward) -w / 4 else w / 4 }
+                                (fadeIn(animationSpec = tween(95, easing = FastSlideEasing)) +
+                                    slideInHorizontally(animationSpec = tween(115, easing = FastSlideEasing)) { w ->
+                                        if (forward) w / 14 else -w / 14
+                                    }) togetherWith
+                                    (fadeOut(animationSpec = tween(65, easing = FastOutLinearInEasing)) +
+                                        slideOutHorizontally(animationSpec = tween(85, easing = FastOutLinearInEasing)) { w ->
+                                            if (forward) -w / 20 else w / 20
+                                        }) using SizeTransform(clip = false)
                             },
                             label = "tabSlide"
                         ) { tab ->

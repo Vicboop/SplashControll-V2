@@ -31,11 +31,13 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            storeFile = (keystoreProps["storeFile"] as? String)?.let { rootProject.file(it) }
-            storePassword = keystoreProps["storePassword"] as? String ?: ""
-            keyAlias = keystoreProps["keyAlias"] as? String ?: ""
-            keyPassword = keystoreProps["keyPassword"] as? String ?: ""
+        if (keystorePropsFile.exists()) {
+            create("release") {
+                storeFile = (keystoreProps["storeFile"] as? String)?.let { rootProject.file(it) }
+                storePassword = keystoreProps["storePassword"] as? String ?: ""
+                keyAlias = keystoreProps["keyAlias"] as? String ?: ""
+                keyPassword = keystoreProps["keyPassword"] as? String ?: ""
+            }
         }
     }
 
@@ -43,8 +45,8 @@ android {
         applicationId = "com.splashcontroll.app.v2"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "2.1.0"
+        versionCode = 3
+        versionName = "2.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -65,7 +67,11 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (keystorePropsFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

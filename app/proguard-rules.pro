@@ -20,3 +20,8 @@
 # OkHttp (used internally by Firebase)
 -dontwarn okhttp3.**
 -dontwarn okio.**
+
+# WorkManager & app data models
+-keep class * extends androidx.work.ListenableWorker { *; }
+-keep class com.splashcontroll.v2.data.TeamShareSyncWorker { *; }
+-keep class com.splashcontroll.v2.data.** { *; }
