@@ -92,6 +92,7 @@ fun CreateAthleteScreenV2(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -178,12 +179,12 @@ fun CreateAthleteScreenV2(
                             }) { Text("Gerar palavra-passe segura") }
                         }
                         HorizontalDivider(color = SplashTheme.colors.border)
-                        SplashTextField(value = birthDate, onValueChange = { birthDate = it }, label = "Data de nascimento (dd/MM/aaaa)")
+                        SplashDateField(value = birthDate, onValueChange = { birthDate = it }, label = "Data de nascimento")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SplashTextField(value = height, onValueChange = { height = it }, label = "Altura (cm)", keyboardType = KeyboardType.Number, modifier = Modifier.weight(1f))
-                            SplashTextField(value = weight, onValueChange = { weight = it }, label = "Peso (kg)", keyboardType = KeyboardType.Number, modifier = Modifier.weight(1f))
+                            SplashTextField(value = height, onValueChange = { height = it.filter(Char::isDigit).take(3) }, label = "Altura (cm)", keyboardType = KeyboardType.Number, modifier = Modifier.weight(1f))
+                            SplashTextField(value = weight, onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' }.take(5) }, label = "Peso (kg)", keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
                         }
-                        SplashTextField(value = bpm, onValueChange = { bpm = it }, label = "BPM máximo", keyboardType = KeyboardType.Number)
+                        SplashTextField(value = bpm, onValueChange = { bpm = it.filter(Char::isDigit).take(3) }, label = "BPM máximo", keyboardType = KeyboardType.Number)
                     }
                 }
             }
@@ -323,6 +324,7 @@ fun CreateOrEditGroupScreenV2(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -354,10 +356,10 @@ fun CreateOrEditGroupScreenV2(
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SplashTextField(
+                        SplashClockField(
                             value = pickedTime,
                             onValueChange = { pickedTime = it },
-                            label = "Hora (ex: 18:30)",
+                            label = "Hora (HH:MM)",
                             modifier = Modifier.weight(1f)
                         )
                         Button(

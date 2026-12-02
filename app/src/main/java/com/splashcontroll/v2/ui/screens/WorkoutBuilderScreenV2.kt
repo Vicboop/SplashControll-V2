@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splashcontroll.v2.data.*
 import com.splashcontroll.v2.ui.components.SplashCard
+import com.splashcontroll.v2.ui.components.SplashModalSheet
 import com.splashcontroll.v2.ui.components.SplashPrimaryButton
 import com.splashcontroll.v2.ui.components.SplashTextField
 import com.splashcontroll.v2.ui.components.TabularTimeText
@@ -292,15 +293,7 @@ private fun CreateOrEditWorkoutSheet(
     var bZone by remember { mutableStateOf(WorkoutZone.AT) }
     var bNotes by remember { mutableStateOf("") }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SplashTheme.colors.surface) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+    SplashModalSheet(onDismiss = onDismiss) {
             Text(if (initial != null) "Editar plano de treino" else "Novo plano de treino", style = MaterialTheme.typography.titleLarge)
             SplashTextField(value = title, onValueChange = { title = it }, label = "Nome do plano * (ex: Treino Terça Velocidade)")
             SplashTextField(value = focus, onValueChange = { focus = it }, label = "Objetivo / foco (opcional)")
@@ -382,6 +375,5 @@ private fun CreateOrEditWorkoutSheet(
                     )
                 }
             )
-        }
     }
 }

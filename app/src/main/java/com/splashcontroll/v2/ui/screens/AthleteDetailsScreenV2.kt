@@ -180,17 +180,26 @@ fun AthleteDetailsScreenV2(
                     }
                 }
 
-                // 4 Tabs
+                // 4 Single-line Tabs (never break mid-word!)
                 PrimaryTabRow(
                     selectedTabIndex = selectedTab,
                     containerColor = SplashTheme.colors.background,
                     contentColor = SplashTheme.colors.brandPrimary
                 ) {
-                    listOf("Resumo", "Recordes", "Objetivos", "Histórico").forEachIndexed { idx, label ->
+                    listOf("Resumo", "Recordes", "Metas", "Histórico").forEachIndexed { idx, label ->
                         Tab(
                             selected = selectedTab == idx,
                             onClick = { selectedTab = idx },
-                            text = { Text(label, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                            text = {
+                                Text(
+                                    text = label,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                            }
                         )
                     }
                 }
@@ -730,7 +739,16 @@ private fun RecordEntryRow(
         val course = if (prefs.defaultPoolMeters == 50) PoolCourse.LCM_50 else PoolCourse.SCM_25
         AquaPointsCalculator.computePoints(style, m, ms, course, AquaPointsCalculator.inferSex(gender))
     }
-    Row(
+    val pace = remember(entry.time, entry.distance) { formatPacePer100m(entry.time, entry.distance) }
+    val physio = remember(entry) {
+        listOfNotNull(
+            entry.lactate.takeIf { it.isNotBlank() }?.let { "Lactato: $it" },
+            entry.bpmAvg.takeIf { it.isNotBlank() }?.let { "BPM méd: $it" },
+            entry.bpmMax.takeIf { it.isNotBlank() }?.let { "BPM máx: $it" }
+        )
+    }
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .then(
@@ -738,53 +756,88 @@ private fun RecordEntryRow(
                     .clip(RoundedCornerShape(10.dp))
                     .background(SplashTheme.colors.brandPrimary.copy(alpha = 0.1f))
                     .padding(8.dp)
-                else Modifier.padding(vertical = 6.dp)
+                else Modifier.padding(vertical = 8.dp)
             ),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(entry.distance, fontWeight = FontWeight.Black, fontSize = 14.sp, color = SplashTheme.colors.textPrimary)
+        // Line 1: Distance + AQUA badge on left | Time + Edit/Delete icons on right
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = entry.distance,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    color = SplashTheme.colors.textPrimary
+                )
                 if (aquaPts != null) {
-                    Surface(shape = RoundedCornerShape(6.dp), color = SplashTheme.colors.brandPrimary.copy(alpha = 0.12f)) {
+                    Surface(shape = RoundedCornerShape(6.dp), color = SplashTheme.colors.brandPrimary.copy(alpha = 0.14f)) {
                         Text(
-                            "$aquaPts AQUA",
+                            text = "$aquaPts AQUA",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                            softWrap = false,
                             color = SplashTheme.colors.brandPrimary,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }
-                if (entry.date.isNotBlank()) Text(entry.date, fontSize = 11.sp, color = SplashTheme.colors.textMuted)
             }
-            if (entry.title.isNotBlank()) Text(entry.title, fontSize = 12.sp, color = SplashTheme.colors.textSecondary)
-            if (entry.comment.isNotBlank()) Text(entry.comment, fontSize = 11.sp, color = SplashTheme.colors.textMuted)
-            val physio = listOfNotNull(
-                entry.lactate.takeIf { it.isNotBlank() }?.let { "Lactato: $it" },
-                entry.bpmAvg.takeIf { it.isNotBlank() }?.let { "BPM méd: $it" },
-                entry.bpmMax.takeIf { it.isNotBlank() }?.let { "BPM máx: $it" }
-            )
-            if (physio.isNotEmpty()) {
-                Text(physio.joinToString(" · "), fontSize = 10.sp, color = SplashTheme.colors.aquatic)
-            }
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            TabularTimeText(entry.time, fontSize = 16.sp, color = SplashTheme.colors.brandPrimary)
-            formatPacePer100m(entry.time, entry.distance)?.let {
-                Text(it, fontSize = 10.sp, color = SplashTheme.colors.textMuted)
-            }
-        }
-        if (canEdit) {
-            IconButton(onClick = onEdit) {
-                Icon(Icons.Default.Edit, contentDescription = "Editar", tint = SplashTheme.colors.textSecondary, modifier = Modifier.size(18.dp))
-            }
-            if (onDelete != null) {
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.DeleteOutline, contentDescription = "Apagar", tint = SplashTheme.colors.error, modifier = Modifier.size(18.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                TabularTimeText(entry.time, fontSize = 17.sp, color = SplashTheme.colors.brandPrimary)
+                if (canEdit) {
+                    IconButton(onClick = onEdit, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Default.Edit, contentDescription = "Editar", tint = SplashTheme.colors.textSecondary, modifier = Modifier.size(17.dp))
+                    }
+                    if (onDelete != null) {
+                        IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = "Apagar", tint = SplashTheme.colors.error, modifier = Modifier.size(17.dp))
+                        }
+                    }
                 }
             }
+        }
+
+        // Line 2: Clean date on left | Pace /100m on right (NEVER wraps vertically!)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = entry.date.ifBlank { "Sem data" },
+                fontSize = 12.sp,
+                maxLines = 1,
+                softWrap = false,
+                color = SplashTheme.colors.textMuted
+            )
+            if (pace != null) {
+                Text(
+                    text = pace,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    color = SplashTheme.colors.textSecondary
+                )
+            }
+        }
+
+        if (physio.isNotEmpty()) {
+            Text(physio.joinToString(" · "), fontSize = 10.sp, color = SplashTheme.colors.aquatic)
         }
     }
 }
@@ -994,7 +1047,6 @@ private fun HistoryTabV2(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddTimeSheetV2(
     isRace: Boolean,
@@ -1009,50 +1061,44 @@ private fun AddTimeSheetV2(
     var comment by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SplashTheme.colors.surface) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(if (isRace) "Adicionar resultado de prova" else "Adicionar tempo de treino", style = MaterialTheme.typography.titleLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val styles = if (isRace) recordStyles else recordStyles.filterNot { it == "Open Water" }
-                items(styles) { st ->
-                    FilterChip(selected = style == st, onClick = { style = st }, label = { Text(strokeLabelPt(st)) })
-                }
+    SplashModalSheet(onDismiss = onDismiss) {
+        Text(if (isRace) "Adicionar resultado de prova" else "Adicionar tempo de treino", style = MaterialTheme.typography.titleLarge)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val styles = if (isRace) recordStyles else recordStyles.filterNot { it == "Open Water" }
+            items(styles) { st ->
+                FilterChip(selected = style == st, onClick = { style = st }, label = { Text(strokeLabelPt(st)) })
             }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(listOf("25m", "50m", "100m", "200m", "400m", "800m", "1500m")) { d ->
-                    FilterChip(selected = distance == d, onClick = { distance = d }, label = { Text(d) })
-                }
-            }
-            SplashTextField(value = distance, onValueChange = { distance = it }, label = "Distância (ex: 100m)")
-            SplashTextField(value = time, onValueChange = { time = it; error = "" }, label = "Tempo (ex: 1:02.45 ou 28.90)")
-            if (!isRace) {
-                SplashTextField(value = date, onValueChange = { date = it }, label = "Data (dd/MM/aaaa)")
-            }
-            SplashTextField(value = title, onValueChange = { title = it }, label = if (isRace) "Nome da competição (opcional)" else "Título da série (opcional)")
-            SplashTextField(value = comment, onValueChange = { comment = it }, label = "Notas / comentário (opcional)", singleLine = false)
-            SplashStatusBanner(error, isError = true)
-            SplashPrimaryButton(
-                text = "Guardar tempo",
-                onClick = {
-                    if (parseSwimTimeMillis(time) == null) {
-                        error = "Indica um tempo válido (ex: 1:04.20 ou 29.50)."
-                        return@SplashPrimaryButton
-                    }
-                    onSave(style, distance.trim().let { if (it.endsWith("m", true)) it else "${it}m" }, time.trim(), date.trim(), title.trim(), comment.trim())
-                }
-            )
         }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(listOf("25m", "50m", "100m", "200m", "400m", "800m", "1500m")) { d ->
+                FilterChip(selected = distance == d, onClick = { distance = d }, label = { Text(d) })
+            }
+        }
+        SplashDistanceField(value = distance, onValueChange = { distance = it }, label = "Distância")
+        SplashSwimTimeField(value = time, onValueChange = { time = it; error = "" }, label = "Tempo (min:seg.cc)")
+        if (!isRace) {
+            SplashDateField(value = date, onValueChange = { date = it }, label = "Data (DD/MM/AAAA)")
+        }
+        SplashTextField(value = title, onValueChange = { title = it }, label = if (isRace) "Nome da competição (opcional)" else "Título da série (opcional)")
+        SplashTextField(value = comment, onValueChange = { comment = it }, label = "Notas / comentário (opcional)", singleLine = false)
+        SplashStatusBanner(error, isError = true)
+        SplashPrimaryButton(
+            text = "Guardar tempo",
+            onClick = {
+                if (distance.filter(Char::isDigit).isEmpty()) {
+                    error = "Indica uma distância válida."
+                    return@SplashPrimaryButton
+                }
+                if (parseSwimTimeMillis(time) == null) {
+                    error = "Indica um tempo válido (ex: 10245 → 1:02.45)."
+                    return@SplashPrimaryButton
+                }
+                onSave(style, distance.trim().let { if (it.endsWith("m", true)) it else "${it}m" }, time.trim(), date.trim(), title.trim(), comment.trim())
+            }
+        )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddGoalSheetV2(
     onSave: (style: String, distance: String, time: String) -> Unit,
@@ -1063,43 +1109,38 @@ private fun AddGoalSheetV2(
     var time by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SplashTheme.colors.surface) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text("Novo objetivo", style = MaterialTheme.typography.titleLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(recordStyles) { st ->
-                    FilterChip(selected = style == st, onClick = { style = st }, label = { Text(strokeLabelPt(st)) })
-                }
+    SplashModalSheet(onDismiss = onDismiss) {
+        Text("Novo objetivo", style = MaterialTheme.typography.titleLarge)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(recordStyles) { st ->
+                FilterChip(selected = style == st, onClick = { style = st }, label = { Text(strokeLabelPt(st)) })
             }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(listOf("50m", "100m", "200m", "400m")) { d ->
-                    FilterChip(selected = distance == d, onClick = { distance = d }, label = { Text(d) })
-                }
-            }
-            SplashTextField(value = distance, onValueChange = { distance = it }, label = "Distância")
-            SplashTextField(value = time, onValueChange = { time = it; error = "" }, label = "Tempo alvo (ex: 59.90 ou 1:05.00)")
-            SplashStatusBanner(error, isError = true)
-            SplashPrimaryButton(
-                text = "Guardar objetivo",
-                onClick = {
-                    if (parseSwimTimeMillis(time) == null) {
-                        error = "Indica um tempo alvo válido."
-                        return@SplashPrimaryButton
-                    }
-                    onSave(style, distance.trim(), time.trim())
-                }
-            )
         }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(listOf("50m", "100m", "200m", "400m")) { d ->
+                FilterChip(selected = distance == d, onClick = { distance = d }, label = { Text(d) })
+            }
+        }
+        SplashDistanceField(value = distance, onValueChange = { distance = it }, label = "Distância")
+        SplashSwimTimeField(value = time, onValueChange = { time = it; error = "" }, label = "Tempo alvo (min:seg.cc)")
+        SplashStatusBanner(error, isError = true)
+        SplashPrimaryButton(
+            text = "Guardar objetivo",
+            onClick = {
+                if (distance.filter(Char::isDigit).isEmpty()) {
+                    error = "Indica uma distância válida."
+                    return@SplashPrimaryButton
+                }
+                if (parseSwimTimeMillis(time) == null) {
+                    error = "Indica um tempo alvo válido."
+                    return@SplashPrimaryButton
+                }
+                onSave(style, distance.trim(), time.trim())
+            }
+        )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditEntrySheetV2(
     heading: String,
@@ -1114,34 +1155,25 @@ private fun EditEntrySheetV2(
     var comment by remember { mutableStateOf(initialComment) }
     var error by remember { mutableStateOf("") }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SplashTheme.colors.surface) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(heading, style = MaterialTheme.typography.titleLarge)
-            SplashTextField(value = time, onValueChange = { time = it; error = "" }, label = "Tempo")
-            SplashTextField(value = title, onValueChange = { title = it }, label = "Título / prova")
-            SplashTextField(value = comment, onValueChange = { comment = it }, label = "Comentário", singleLine = false)
-            SplashStatusBanner(error, isError = true)
-            SplashPrimaryButton(
-                text = "Guardar alterações",
-                onClick = {
-                    if (parseSwimTimeMillis(time) == null) {
-                        error = "Indica um tempo válido."
-                        return@SplashPrimaryButton
-                    }
-                    onSave(time.trim(), title.trim(), comment.trim())
+    SplashModalSheet(onDismiss = onDismiss) {
+        Text(heading, style = MaterialTheme.typography.titleLarge)
+        SplashSwimTimeField(value = time, onValueChange = { time = it; error = "" }, label = "Tempo (min:seg.cc)")
+        SplashTextField(value = title, onValueChange = { title = it }, label = "Título / prova")
+        SplashTextField(value = comment, onValueChange = { comment = it }, label = "Comentário", singleLine = false)
+        SplashStatusBanner(error, isError = true)
+        SplashPrimaryButton(
+            text = "Guardar alterações",
+            onClick = {
+                if (parseSwimTimeMillis(time) == null) {
+                    error = "Indica um tempo válido."
+                    return@SplashPrimaryButton
                 }
-            )
-        }
+                onSave(time.trim(), title.trim(), comment.trim())
+            }
+        )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditAthleteInfoSheetV2(
     athlete: AuthRepository.AthleteProfile,
@@ -1165,43 +1197,34 @@ private fun EditAthleteInfoSheetV2(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SplashTheme.colors.surface) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text("Editar atleta", style = MaterialTheme.typography.titleLarge)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SplashAvatar(name, photoBase64 ?: athlete.photoBase64, size = 56.dp, onClick = { picker.launch("image/*") })
-                OutlinedButton(onClick = { picker.launch("image/*") }) { Text("Alterar foto") }
-            }
-            SplashTextField(value = name, onValueChange = { name = it }, label = "Nome")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Masculino", "Feminino").forEach { g ->
-                    FilterChip(selected = gender == g, onClick = { gender = g }, label = { Text(g) })
-                }
-            }
-            Text("Estilo principal", style = MaterialTheme.typography.labelSmall, color = SplashTheme.colors.textMuted)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(recordStyles) { st ->
-                    FilterChip(selected = mainStyle == st, onClick = { mainStyle = st }, label = { Text(strokeLabelPt(st)) })
-                }
-            }
-            SplashTextField(value = birthDate, onValueChange = { birthDate = it }, label = "Data de nascimento (dd/MM/aaaa)")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SplashTextField(value = height, onValueChange = { height = it }, label = "Altura (cm)", keyboardType = KeyboardType.Number, modifier = Modifier.weight(1f))
-                SplashTextField(value = weight, onValueChange = { weight = it }, label = "Peso (kg)", keyboardType = KeyboardType.Number, modifier = Modifier.weight(1f))
-            }
-            SplashTextField(value = bpm, onValueChange = { bpm = it }, label = "BPM máximo", keyboardType = KeyboardType.Number)
-            SplashPrimaryButton(
-                text = "Guardar perfil",
-                enabled = name.isNotBlank(),
-                onClick = { onSave(name.trim(), birthDate.trim(), height.trim(), weight.trim(), bpm.trim(), gender, mainStyle, photoBase64) }
-            )
+    SplashModalSheet(onDismiss = onDismiss) {
+        Text("Editar atleta", style = MaterialTheme.typography.titleLarge)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SplashAvatar(name, photoBase64 ?: athlete.photoBase64, size = 56.dp, onClick = { picker.launch("image/*") })
+            OutlinedButton(onClick = { picker.launch("image/*") }) { Text("Alterar foto") }
         }
+        SplashTextField(value = name, onValueChange = { name = it }, label = "Nome")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Masculino", "Feminino").forEach { g ->
+                FilterChip(selected = gender == g, onClick = { gender = g }, label = { Text(g) })
+            }
+        }
+        Text("Estilo principal", style = MaterialTheme.typography.labelSmall, color = SplashTheme.colors.textMuted)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(recordStyles) { st ->
+                FilterChip(selected = mainStyle == st, onClick = { mainStyle = st }, label = { Text(strokeLabelPt(st)) })
+            }
+        }
+        SplashDateField(value = birthDate, onValueChange = { birthDate = it }, label = "Data de nascimento")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SplashTextField(value = height, onValueChange = { height = it.filter(Char::isDigit).take(3) }, label = "Altura (cm)", keyboardType = KeyboardType.Number, modifier = Modifier.weight(1f))
+            SplashTextField(value = weight, onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' }.take(5) }, label = "Peso (kg)", keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
+        }
+        SplashTextField(value = bpm, onValueChange = { bpm = it.filter(Char::isDigit).take(3) }, label = "BPM máximo", keyboardType = KeyboardType.Number)
+        SplashPrimaryButton(
+            text = "Guardar perfil",
+            enabled = name.isNotBlank(),
+            onClick = { onSave(name.trim(), birthDate.trim(), height.trim(), weight.trim(), bpm.trim(), gender, mainStyle, photoBase64) }
+        )
     }
 }

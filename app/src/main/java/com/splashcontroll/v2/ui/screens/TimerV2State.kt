@@ -27,8 +27,9 @@ data class StopwatchLane(
     val startedAtRealtimeMs: Long = 0L,
     val baseRestMillis: Long = 0L,
     val restStartedAtRealtimeMs: Long = 0L,
-    val waveDelayRemainingMs: Long = 0L,
     val waveStartAtRealtimeMs: Long = 0L,
+    val lastSavedElapsedMillis: Long = 0L,
+    val isCurrentTimeSaved: Boolean = false,
     val laps: List<LaneLap> = emptyList(),
     val style: String = "Freestyle",
     val distanceMeters: Int = 100,
@@ -62,12 +63,52 @@ data class StopwatchLane(
     fun waveCountdownSec(nowRealtimeMs: Long): Int =
         (((waveStartAtRealtimeMs - nowRealtimeMs) + 999L) / 1000L).toInt().coerceAtLeast(0)
 
+    fun hasAssignedTarget(): Boolean = when (targetType) {
+        LaneTargetType.ATHLETES -> athleteIds.isNotEmpty()
+        LaneTargetType.GROUP -> !targetGroupId.isNullOrBlank()
+        LaneTargetType.SUBGROUP -> !targetGroupId.isNullOrBlank() && !targetSubGroupId.isNullOrBlank()
+    }
+
     fun formatLapsForSave(poolMeters: Int): List<String> {
         return laps.mapIndexed { idx, lap ->
             val estDist = if (poolMeters > 0) "${(idx + 1) * poolMeters}m" else "#${idx + 1}"
             val base = "$estDist: ${formatMillisToSwimTime(lap.cumulativeMillis)} (+${formatMillisToSwimTime(lap.splitMillis)})"
             if (lap.restMillis > 0L) "$base · desc ${formatMillisToSwimTime(lap.restMillis)}" else base
         }
+    }
+}
+
+/**
+ * Remembers the last ordered list of athletes used per training group so importing a team
+ * automatically preselects and orders swimmers exactly like the last session.
+ */
+object TeamLaneMemoryStore {
+    private const val PREFS = "splash_v2_team_lane_memory"
+
+    fun saveOrder(context: Context, groupId: String, orderedAthleteIds: List<String>) {
+        if (groupId.isBlank() || orderedAthleteIds.isEmpty()) return
+        val arr = JSONArray(orderedAthleteIds.distinct())
+        context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString("order_$groupId", arr.toString())
+            .apply()
+    }
+
+    fun getLastOrder(context: Context, groupId: String): List<String> {
+        if (groupId.isBlank()) return emptyList()
+        val raw = context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("order_$groupId", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val id = arr.optString(i)
+                    if (id.isNotBlank()) add(id)
+                }
+            }
+        }.getOrDefault(emptyList())
     }
 }
 
@@ -102,6 +143,8 @@ object TimerV2Persistence {
                             .put("phase", l.phase.name)
                             .put("elapsed", elapsedNow)
                             .put("rest", restNow)
+                            .put("lastSaved", l.lastSavedElapsedMillis)
+                            .put("isSaved", l.isCurrentTimeSaved)
                             .put("savedWall", nowWall)
                             .put("style", l.style)
                             .put("dist", l.distanceMeters)
@@ -159,6 +202,8 @@ object TimerV2Persistence {
                             startedAtRealtimeMs = if (phase == LanePhase.RUNNING) nowMono else 0L,
                             baseRestMillis = if (phase == LanePhase.RESTING) savedRest + wallDelta else savedRest,
                             restStartedAtRealtimeMs = if (phase == LanePhase.RESTING) nowMono else 0L,
+                            lastSavedElapsedMillis = o.optLong("lastSaved", 0L),
+                            isCurrentTimeSaved = o.optBoolean("isSaved", false),
                             laps = laps,
                             style = o.optString("style", "Freestyle"),
                             distanceMeters = o.optInt("dist", 100).coerceAtLeast(25),

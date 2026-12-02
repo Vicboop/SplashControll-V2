@@ -20,7 +20,8 @@ data class SplashUiState(
     val hasLoadedOnce: Boolean = false,
     val preselectedTimerGroupId: String? = null,
     val focusedCalendarDate: String? = null,
-    val activeWorkoutRun: ActiveWorkoutRun? = null
+    val activeWorkoutRun: ActiveWorkoutRun? = null,
+    val isAnyTimerRunning: Boolean = false
 )
 
 class SplashViewModel : ViewModel() {
@@ -129,6 +130,12 @@ class SplashViewModel : ViewModel() {
 
     fun clearActiveWorkout() {
         _uiState.update { it.copy(activeWorkoutRun = null) }
+    }
+
+    fun setAnyTimerRunning(running: Boolean) {
+        if (_uiState.value.isAnyTimerRunning != running) {
+            _uiState.update { it.copy(isAnyTimerRunning = running) }
+        }
     }
 
     // ── Auth ──────────────────────────────────────────────────────────────────

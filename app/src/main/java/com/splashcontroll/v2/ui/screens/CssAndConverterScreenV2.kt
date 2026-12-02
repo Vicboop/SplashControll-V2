@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splashcontroll.v2.data.*
 import com.splashcontroll.v2.ui.components.SplashCard
-import com.splashcontroll.v2.ui.components.SplashTextField
+import com.splashcontroll.v2.ui.components.SplashSwimTimeField
 import com.splashcontroll.v2.ui.components.TabularTimeText
 import com.splashcontroll.v2.ui.theme.SplashTheme
 import com.splashcontroll.v2.ui.theme.strokeLabelPt
@@ -124,16 +124,16 @@ private fun CssZonesTabContent(athletes: List<AuthRepository.AthleteProfile>) {
                 Text("Tempos de teste (Livres)", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SplashTextField(
+                    SplashSwimTimeField(
                         value = t400Input,
                         onValueChange = { t400Input = it },
-                        label = "400m (ex: 5:20.00)",
+                        label = "400m",
                         modifier = Modifier.weight(1f)
                     )
-                    SplashTextField(
+                    SplashSwimTimeField(
                         value = t200Input,
                         onValueChange = { t200Input = it },
-                        label = "200m (ex: 2:30.00)",
+                        label = "200m",
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -286,10 +286,10 @@ private fun CourseConverterTabContent(athletes: List<AuthRepository.AthleteProfi
                             FilterChip(selected = meters == d, onClick = { meters = d }, label = { Text("${d}m") })
                         }
                     }
-                    SplashTextField(
+                    SplashSwimTimeField(
                         value = timeInput,
                         onValueChange = { timeInput = it },
-                        label = "Tempo em ${fromCourse.labelPt}"
+                        label = "Tempo em ${fromCourse.shortPt}"
                     )
                     if (athletes.isNotEmpty()) {
                         Text("USAR PB DE ATLETA", style = MaterialTheme.typography.labelSmall, color = SplashTheme.colors.textMuted)

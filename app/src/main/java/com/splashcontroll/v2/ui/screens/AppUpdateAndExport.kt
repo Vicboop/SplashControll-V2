@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
-fun AppUpdateAutoCheckerV2() {
+fun AppUpdateAutoCheckerV2(suppressPopup: Boolean = false) {
     val context = LocalContext.current
     var availableRelease by remember { mutableStateOf<AppReleaseInfo?>(null) }
 
@@ -48,8 +48,10 @@ fun AppUpdateAutoCheckerV2() {
         }
     }
 
-    availableRelease?.let { release ->
-        AppUpdateV2Dialog(release = release, onDismiss = { availableRelease = null })
+    if (!suppressPopup) {
+        availableRelease?.let { release ->
+            AppUpdateV2Dialog(release = release, onDismiss = { availableRelease = null })
+        }
     }
 }
 

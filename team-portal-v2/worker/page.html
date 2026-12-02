@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>
+try {
+  const s = localStorage.getItem('sc-v2-scheme');
+  if (s === 'light' || s === 'dark') document.querySelector('meta[name="color-scheme"]').content = s;
+} catch {}
+</script>
+<title>SplashControll V2 · Portal de Tempos</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f1f6fc, #050d1a);
+  --surface: light-dark(#ffffff, #0c1a2e);
+  --surface-2: light-dark(#e6f0fa, #132743);
+  --border: light-dark(#d0e1f5, #233e63);
+  --text: light-dark(#0a192f, #f0f7ff);
+  --text-2: light-dark(#334e68, #bbd4f0);
+  --muted: light-dark(#627d98, #7fa2c7);
+  --primary: light-dark(#0066cc, #38bdf8);
+  --accent: light-dark(#00a8e8, #0ea5e9);
+  --deep: #003566;
+  --success: light-dark(#0f9d58, #22c55e);
+  --gold: light-dark(#c27803, #facc15);
+  --danger: light-dark(#d92d20, #f87171);
+  --on-primary: light-dark(#ffffff, #041322);
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+:root:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
+:root:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+}
+.tnum { font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 16px 16px 56px; }
+header.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 0 18px;
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark {
+  width: 44px; height: 44px; border-radius: 14px;
+  background: linear-gradient(135deg, #003566, #0066cc, #00a8e8);
+  display: grid; place-items: center; flex-shrink: 0;
+  box-shadow: 0 8px 20px rgba(0, 102, 204, 0.25);
+}
+.brand h1 { margin: 0; font-size: 18px; font-weight: 900; letter-spacing: -0.3px; }
+.brand small { display: block; font-size: 11px; letter-spacing: 1.4px; color: var(--primary); font-weight: 800; text-transform: uppercase; }
+.top-actions { display: flex; align-items: center; gap: 8px; }
+.icon-btn {
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 700;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+}
+.icon-btn:hover { border-color: var(--primary); }
+
+/* Hero banner */
+.hero {
+  background: linear-gradient(135deg, #001d3d 0%, #0055aa 55%, #0096c7 100%);
+  color: #fff; border-radius: 24px; padding: 22px; margin-bottom: 18px;
+  position: relative; overflow: hidden;
+  box-shadow: 0 14px 32px rgba(0, 53, 102, 0.22);
+}
+.hero::after {
+  content: ""; position: absolute; inset: auto -10% -35% -10%; height: 70%;
+  background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.28), transparent 70%);
+  pointer-events: none;
+}
+.hero-tag {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255,255,255,0.16); padding: 4px 10px; border-radius: 999px;
+  font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
+}
+.hero h2 { margin: 10px 0 4px; font-size: clamp(22px, 4vw, 32px); font-weight: 900; letter-spacing: -0.5px; }
+.hero p { margin: 0; opacity: 0.88; font-size: 14px; }
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px;
+  margin-top: 16px; position: relative; z-index: 1;
+}
+.kpi {
+  background: rgba(255,255,255,0.14); backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,0.18); border-radius: 16px; padding: 12px 14px;
+}
+.kpi .val { font-size: 22px; font-weight: 900; line-height: 1.15; }
+.kpi .lbl { font-size: 11px; opacity: 0.85; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+
+/* Cards */
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 20px; padding: 18px; margin-bottom: 16px;
+}
+.card-title {
+  font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--muted); margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+
+/* Login */
+.login-shell { max-width: 440px; margin: 28px auto; }
+.login-shell h2 { margin: 0 0 6px; font-size: 26px; font-weight: 900; }
+.login-shell p { margin: 0 0 18px; color: var(--text-2); font-size: 14px; }
+.field-label { display: block; font-size: 12px; font-weight: 800; color: var(--text-2); margin-bottom: 6px; }
+.pw-row { display: flex; gap: 8px; }
+input, select {
+  width: 100%; border: 1.5px solid var(--border); background: var(--bg); color: var(--text);
+  border-radius: 12px; padding: 12px 14px; font-size: 15px; font-family: inherit;
+}
+input:focus, select:focus { outline: none; border-color: var(--primary); }
+.btn-primary {
+  width: 100%; border: 0; border-radius: 14px; padding: 14px 18px;
+  background: linear-gradient(135deg, #0055aa, #0088cc); color: #fff;
+  font-size: 15px; font-weight: 800; cursor: pointer; margin-top: 14px;
+}
+.btn-primary:disabled { opacity: 0.55; cursor: wait; }
+.err {
+  margin-top: 12px; padding: 10px 12px; border-radius: 12px;
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger); font-size: 13px; font-weight: 700; display: none;
+}
+
+/* Charts grid */
+.charts-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+@media (max-width: 780px) { .charts-grid { grid-template-columns: 1fr; } }
+.chart-controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.chart-controls select { width: auto; flex: 1; min-width: 120px; padding: 8px 10px; font-size: 13px; font-weight: 700; }
+.chart-box { width: 100%; overflow: hidden; }
+.chart-tooltip {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  background: var(--surface-2); border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; font-size: 13px;
+}
+.donut-wrap { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.legend { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 8px; }
+.legend-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 7px; }
+
+/* Filters & Pills */
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.filters input { flex: 2; min-width: 180px; padding: 10px 12px; font-size: 14px; }
+.filters select { flex: 1; min-width: 120px; padding: 10px 12px; font-size: 14px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.chip {
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2);
+  border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.chip.active { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+
+/* PB Cards */
+.pb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.pb-card {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px;
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 4px;
+}
+.pb-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 800; }
+.pb-time { font-size: 22px; font-weight: 900; color: var(--primary); }
+.pb-meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+.badge {
+  display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase;
+}
+.badge-race { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); }
+.badge-train { background: color-mix(in srgb, var(--primary) 16%, transparent); color: var(--primary); }
+
+/* Responsive semantic table (@container) */
+.table-wrapper { overflow-x: auto; container-type: inline-size; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+thead th {
+  text-align: left; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
+  color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; background: var(--surface);
+}
+tbody td, tbody th {
+  padding: 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle;
+}
+tbody th { font-weight: 800; }
+.time-cell { font-weight: 900; font-size: 16px; color: var(--primary); white-space: nowrap; }
+.pace-sub { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
+@container (width < 580px) {
+  table, thead, tbody, tr, th, td { display: block; }
+  thead { display: none; }
+  tbody tr {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
+    padding: 10px 12px; margin-bottom: 10px;
+  }
+  tbody th, tbody td { border: 0; padding: 3px 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  tbody th { font-size: 15px; border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-bottom: 4px; }
+  tbody td::before { content: attr(data-label); font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+}
+.hidden { display: none !important; }
+footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <path d="M12 3C12 3 6 9.5 6 13.8C6 17.2 8.7 20 12 20C15.3 20 18 17.2 18 13.8C18 9.5 12 3 12 3Z" fill="#fff"/>
+          <path d="M8.2 14.3C9.6 13.1 11 13.1 12 14C13 14.9 14.4 14.9 15.8 13.7C15.6 16.2 14 18 12 18C10 18 8.4 16.2 8.2 14.3Z" fill="#0066cc"/>
+        </svg>
+      </div>
+      <div>
+        <h1>SplashControll V2</h1>
+        <small>Aquatic Pro · Portal de Tempos</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="themeBtn" class="icon-btn" type="button" aria-label="Alternar tema">Tema</button>
+      <button id="logoutBtn" class="icon-btn hidden" type="button">Sair</button>
+    </div>
+  </header>
+
+  <!-- Landing when no token in URL -->
+  <section id="noLink" class="card login-shell hidden">
+    <h2>Portal de Tempos V2</h2>
+    <p>Abre o link completo partilhado pelo teu treinador para consultares os teus tempos, recordes pessoais e gráficos de evolução.</p>
+  </section>
+
+  <!-- Password Login -->
+  <section id="loginView" class="card login-shell hidden">
+    <div class="hero-tag" style="background:color-mix(in srgb,var(--primary) 14%,transparent);color:var(--primary);margin-bottom:10px">Acesso protegido</div>
+    <h2>Consultar tempos</h2>
+    <p>Introduz a palavra-passe partilhada pelo teu treinador para acederes aos registos, recordes e gráficos da equipa.</p>
+    <form id="loginForm">
+      <label class="field-label" for="pwInput">Palavra-passe</label>
+      <div class="pw-row">
+        <input id="pwInput" type="password" autocomplete="current-password" placeholder="Introduz a palavra-passe" required>
+        <button id="togglePw" class="icon-btn" type="button" aria-label="Mostrar palavra-passe">Ver</button>
+      </div>
+      <div id="loginErr" class="err" role="alert"></div>
+      <button id="enterBtn" class="btn-primary" type="submit">Entrar no Portal →</button>
+    </form>
+  </section>
+
+  <!-- Main Dashboard -->
+  <main id="appView" class="hidden">
+    <section class="hero">
+      <span id="scopeBadge" class="hero-tag">Equipa</span>
+      <h2 id="portalTitle">Tempos da Equipa</h2>
+      <p id="updatedMeta">Atualizado automaticamente pelo SplashControll V2</p>
+      <div class="kpi-grid">
+        <div class="kpi"><div id="kpiAthletes" class="val tnum">0</div><div class="lbl">Atletas</div></div>
+        <div class="kpi"><div id="kpiSwims" class="val tnum">0</div><div class="lbl">Registos</div></div>
+        <div class="kpi"><div id="kpiMeters" class="val tnum">0m</div><div class="lbl">Volume</div></div>
+        <div class="kpi"><div id="kpiRaces" class="val tnum">0</div><div class="lbl">Provas</div></div>
+      </div>
+    </section>
+
+    <section class="charts-grid">
+      <article class="card">
+        <h3 class="card-title">
+          <span>Evolução de Tempos</span>
+          <span id="evoDelta" class="tnum" style="color:var(--success)"></span>
+        </h3>
+        <div class="chart-controls">
+          <select id="evoAthlete" aria-label="Atleta"></select>
+          <select id="evoEvent" aria-label="Prova"></select>
+        </div>
+        <div id="evoTooltip" class="chart-tooltip hidden"></div>
+        <div id="evoChart" class="chart-box"></div>
+      </article>
+
+      <article class="card">
+        <h3 class="card-title"><span>Distribuição por Estilo</span></h3>
+        <div id="styleDonut" class="donut-wrap"></div>
+      </article>
+    </section>
+
+    <section class="card">
+      <h3 class="card-title"><span>Melhores Marcas (PBs)</span><span id="pbCount"></span></h3>
+      <div class="chips" id="kindChips">
+        <button class="chip active" data-kind="all" type="button">Todos</button>
+        <button class="chip" data-kind="training" type="button">Treino</button>
+        <button class="chip" data-kind="race" type="button">Prova</button>
+      </div>
+      <div class="filters">
+        <input id="searchInput" type="search" placeholder="Pesquisar atleta, distância ou competição…">
+        <select id="styleFilter" aria-label="Filtrar estilo">
+          <option value="">Todos os estilos</option>
+          <option value="Freestyle">Livres</option>
+          <option value="Backstroke">Costas</option>
+          <option value="Breaststroke">Bruços</option>
+          <option value="Butterfly">Mariposa</option>
+          <option value="Medley">Estilos</option>
+          <option value="Open Water">Águas Abertas</option>
+        </select>
+        <select id="athleteFilter" aria-label="Filtrar atleta">
+          <option value="">Todos os atletas</option>
+        </select>
+      </div>
+      <div id="pbGrid" class="pb-grid"></div>
+    </section>
+
+    <section class="card">
+      <h3 class="card-title"><span>Histórico Completo de Tempos</span><span id="rowCount"></span></h3>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabela de tempos">
+        <table>
+          <thead>
+            <tr>
+              <th>Atleta</th>
+              <th>Prova</th>
+              <th>Tipo</th>
+              <th>Tempo / Ritmo</th>
+              <th>Data</th>
+              <th>Nota</th>
+            </tr>
+          </thead>
+          <tbody id="timesBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>SplashControll V2 · Apenas consulta · Acesso seguro e protegido</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const STYLE_PT = { Freestyle:'Livres', Backstroke:'Costas', Breaststroke:'Bruços', Butterfly:'Mariposa', Medley:'Estilos', 'Open Water':'Águas Abertas' };
+const STYLE_COLOR = { Freestyle:'#0077cc', Backstroke:'#00a8e8', Breaststroke:'#0d9488', Butterfly:'#4f46e5', Medley:'#7c3aed', 'Open Water':'#0284c7' };
+
+// Theme toggle following modern-web-guidance <meta name="color-scheme"> pattern
+function currentRenderedScheme() {
+  const m = document.querySelector('meta[name="color-scheme"]').content;
+  if (m === 'dark' || m === 'light') return m;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+function updateThemeBtn() {
+  $('themeBtn').textContent = currentRenderedScheme() === 'dark' ? '☀️ Claro' : '🌙 Escuro';
+}
+$('themeBtn').onclick = () => {
+  const next = currentRenderedScheme() === 'dark' ? 'light' : 'dark';
+  const sys = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  try {
+    if (next === sys) { localStorage.removeItem('sc-v2-scheme'); meta.content = 'light dark'; }
+    else { localStorage.setItem('sc-v2-scheme', next); meta.content = next; }
+  } catch { meta.content = next; }
+  updateThemeBtn();
+};
+updateThemeBtn();
+
+function parseMs(str) {
+  if (!str) return null;
+  const clean = String(str).trim().replace(',', '.');
+  const parts = clean.split(':');
+  if (parts.length > 2) return null;
+  const min = parts.length === 2 ? Number(parts[0]) : 0;
+  const sp = (parts.length === 2 ? parts[1] : parts[0]).split('.');
+  const sec = Number(sp[0]);
+  const cs = sp[1] ? Number(sp[1].padEnd(2, '0').slice(0, 2)) : 0;
+  if ([min, sec, cs].some(Number.isNaN) || sec < 0 || sec > 59) return null;
+  return min * 60000 + sec * 1000 + cs * 10;
+}
+function fmtMs(ms) {
+  const c = Math.max(0, Math.round(ms / 10));
+  const cs = c % 100, s = Math.floor(c / 100) % 60, m = Math.floor(c / 6000);
+  return m > 0 ? `${m}:${String(s).padStart(2,'0')}.${String(cs).padStart(2,'0')}` : `${String(s).padStart(2,'0')}.${String(cs).padStart(2,'0')}`;
+}
+function parseMeters(d) {
+  const n = parseInt(String(d || '').replace(/[^\d]/g, ''), 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+function parseDateMs(d) {
+  const m = String(d || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!m) return 0;
+  return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])).getTime() || 0;
+}
+function pace100(timeStr, distStr) {
+  const ms = parseMs(timeStr), m = parseMeters(distStr);
+  if (!ms || !m) return '';
+  return fmtMs((ms / m) * 100) + ' /100m';
+}
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+
+const teamMatch = location.pathname.match(/^\/t\/([a-f0-9]{64})$/);
+const teamId = teamMatch ? teamMatch[1] : null;
+let portalData = null;
+let kindFilter = 'all';
+
+$('togglePw').onclick = () => {
+  const isPw = $('pwInput').type === 'password';
+  $('pwInput').type = isPw ? 'text' : 'password';
+  $('togglePw').textContent = isPw ? 'Ocultar' : 'Ver';
+};
+
+async function loadData() {
+  const r = await fetch(`/api/team/${teamId}/data`, { credentials: 'same-origin' });
+  if (r.status === 401) {
+    $('appView').classList.add('hidden');
+    $('logoutBtn').classList.add('hidden');
+    $('loginView').classList.remove('hidden');
+    return;
+  }
+  const data = await r.json();
+  if (!r.ok) {
+    $('loginView').classList.remove('hidden');
+    $('loginErr').textContent = data.error || 'Erro ao carregar dados.';
+    $('loginErr').style.display = 'block';
+    return;
+  }
+  portalData = data;
+  $('loginView').classList.add('hidden');
+  $('appView').classList.remove('hidden');
+  $('logoutBtn').classList.remove('hidden');
+  renderAll();
+}
+
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('enterBtn').disabled = true;
+  $('loginErr').style.display = 'none';
+  try {
+    const r = await fetch(`/api/team/${teamId}/login`, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: $('pwInput').value })
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      $('loginErr').textContent = d.error || 'Palavra-passe incorreta.';
+      $('loginErr').style.display = 'block';
+    } else {
+      $('pwInput').value = '';
+      await loadData();
+    }
+  } catch {
+    $('loginErr').textContent = 'Sem ligação ao servidor.';
+    $('loginErr').style.display = 'block';
+  } finally {
+    $('enterBtn').disabled = false;
+  }
+});
+
+$('logoutBtn').onclick = async () => {
+  await fetch(`/api/team/${teamId}/logout`, { method: 'POST', credentials: 'same-origin' });
+  portalData = null;
+  $('appView').classList.add('hidden');
+  $('logoutBtn').classList.add('hidden');
+  $('loginView').classList.remove('hidden');
+};
+
+function renderAll() {
+  const athletes = portalData.athletes || [];
+  const allRows = [];
+  athletes.forEach(a => (a.times || []).forEach(t => allRows.push({ athleteId: a.id, athleteName: a.name, ...t })));
+
+  $('portalTitle').textContent = portalData.title || 'Tempos da Equipa';
+  $('scopeBadge').textContent = portalData.groupName ? `Grupo · ${portalData.groupName}` : (portalData.scope === 'athlete' ? 'Atleta' : 'Equipa');
+  if (portalData.updatedAt) {
+    $('updatedMeta').textContent = 'Atualizado em ' + new Date(portalData.updatedAt).toLocaleString('pt-PT');
+  }
+  $('kpiAthletes').textContent = athletes.length;
+  $('kpiSwims').textContent = allRows.length;
+  const totalMeters = allRows.reduce((s, r) => s + (parseMeters(r.distance) || 0), 0);
+  $('kpiMeters').textContent = totalMeters >= 1000 ? `${(totalMeters/1000).toFixed(1)} km` : `${totalMeters}m`;
+  $('kpiRaces').textContent = allRows.filter(r => r.kind === 'race').length;
+
+  // Populate athlete dropdowns
+  const aFilter = $('athleteFilter');
+  aFilter.innerHTML = '<option value="">Todos os atletas</option>' +
+    athletes.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+
+  const evoA = $('evoAthlete');
+  evoA.innerHTML = athletes.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+  evoA.onchange = () => populateEvoEvents();
+  $('evoEvent').onchange = () => renderEvoChart();
+  populateEvoEvents();
+  renderStyleDonut(allRows);
+  renderFiltered();
+}
+
+function populateEvoEvents() {
+  const athletes = portalData?.athletes || [];
+  const a = athletes.find(x => x.id === $('evoAthlete').value) || athletes[0];
+  const evSelect = $('evoEvent');
+  if (!a) { evSelect.innerHTML = ''; renderEvoChart(); return; }
+  const keys = new Map();
+  (a.times || []).forEach(t => {
+    const m = parseMeters(t.distance);
+    if (!m || !parseMs(t.time)) return;
+    const k = `${t.style}|${m}`;
+    keys.set(k, (keys.get(k) || 0) + 1);
+  });
+  const sorted = [...keys.entries()].sort((x, y) => y[1] - x[1]);
+  evSelect.innerHTML = sorted.map(([k, count]) => {
+    const [st, m] = k.split('|');
+    return `<option value="${esc(k)}">${m}m ${esc(STYLE_PT[st] || st)} (${count})</option>`;
+  }).join('');
+  renderEvoChart();
+}
+
+function renderEvoChart() {
+  const box = $('evoChart'), tip = $('evoTooltip'), deltaEl = $('evoDelta');
+  tip.classList.add('hidden');
+  deltaEl.textContent = '';
+  const athletes = portalData?.athletes || [];
+  const a = athletes.find(x => x.id === $('evoAthlete').value) || athletes[0];
+  const evKey = $('evoEvent').value;
+  if (!a || !evKey) {
+    box.innerHTML = '<p style="color:var(--muted);font-size:13px">Sem registos suficientes para gráfico.</p>';
+    return;
+  }
+  const [st, mStr] = evKey.split('|');
+  const meters = Number(mStr);
+  const ptsByDate = new Map();
+  (a.times || []).forEach(t => {
+    if (t.style !== st || parseMeters(t.distance) !== meters) return;
+    const ms = parseMs(t.time), dms = parseDateMs(t.date);
+    if (!ms || !dms) return;
+    const prev = ptsByDate.get(t.date);
+    if (!prev || ms < prev.ms) ptsByDate.set(t.date, { date: t.date, dms, ms, kind: t.kind, title: t.title || '' });
+  });
+  const pts = [...ptsByDate.values()].sort((x, y) => x.dms - y.dms);
+  if (pts.length < 2) {
+    const only = pts[0];
+    box.innerHTML = `<p style="color:var(--muted);font-size:13px">${only ? `Registo atual: <strong>${fmtMs(only.ms)}</strong> (${esc(only.date)}). São necessários 2 registos em datas diferentes para traçar a curva.` : 'Sem datas válidas para esta prova.'}</p>`;
+    return;
+  }
+  const diff = pts[pts.length - 1].ms - pts[0].ms;
+  const sign = diff <= 0 ? '−' : '+';
+  deltaEl.textContent = `${sign}${(Math.abs(diff)/1000).toFixed(2)}s`;
+  deltaEl.style.color = diff <= 0 ? 'var(--success)' : 'var(--danger)';
+
+  const W = 520, H = 190, padL = 52, padR = 18, padT = 18, padB = 28;
+  const minMs = Math.min(...pts.map(p => p.ms));
+  const maxMs = Math.max(...pts.map(p => p.ms));
+  const span = Math.max(maxMs - minMs, 500);
+  const cw = W - padL - padR, ch = H - padT - padB;
+  const coords = pts.map((p, i) => ({
+    ...p,
+    x: padL + (cw * i) / (pts.length - 1),
+    y: padT + ((p.ms - minMs) / span) * ch // faster (lower ms) is HIGHER on chart!
+  }));
+  const poly = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+  const area = `M ${coords[0].x.toFixed(1)} ${padT + ch} L ${coords.map(c => `${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' L ')} L ${coords[coords.length-1].x.toFixed(1)} ${padT + ch} Z`;
+  const gridY = [0, 0.5, 1].map(f => ({ y: padT + f * ch, label: fmtMs(minMs + f * span) }));
+
+  box.innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gráfico de evolução de tempos">
+      <defs>
+        <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#00a8e8" stop-opacity="0.32"/>
+          <stop offset="100%" stop-color="#00a8e8" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      ${gridY.map(g => `<line x1="${padL}" y1="${g.y}" x2="${W-padR}" y2="${g.y}" stroke="var(--border)" stroke-width="1"/>
+        <text x="${padL-6}" y="${g.y+4}" text-anchor="end" font-size="10" fill="var(--muted)" class="tnum">${g.label}</text>`).join('')}
+      <path d="${area}" fill="url(#areaGrad)"/>
+      <polyline points="${poly}" fill="none" stroke="var(--primary)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      ${coords.map((c, idx) => `<circle data-idx="${idx}" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="6" fill="${c.kind==='race'?'var(--gold)':'var(--primary)'}" stroke="var(--surface)" stroke-width="2" style="cursor:pointer"/>`).join('')}
+      <text x="${padL}" y="${H-6}" font-size="10" fill="var(--muted)">${esc(pts[0].date)}</text>
+      <text x="${W-padR}" y="${H-6}" text-anchor="end" font-size="10" fill="var(--muted)">${esc(pts[pts.length-1].date)}</text>
+    </svg>`;
+
+  box.querySelectorAll('circle[data-idx]').forEach(circle => {
+    const show = () => {
+      const p = coords[Number(circle.dataset.idx)];
+      tip.classList.remove('hidden');
+      tip.innerHTML = `<span><strong>${esc(p.date)}</strong> · ${p.kind==='race'?'Prova':'Treino'}${p.title ? ' · '+esc(p.title) : ''}</span><span class="tnum" style="font-weight:900;color:var(--primary)">${fmtMs(p.ms)} <small style="color:var(--muted)">(${pace100(fmtMs(p.ms), meters+'m')})</small></span>`;
+    };
+    circle.addEventListener('click', show);
+    circle.addEventListener('mouseenter', show);
+  });
+}
+
+function renderStyleDonut(rows) {
+  const wrap = $('styleDonut');
+  const counts = {};
+  rows.forEach(r => { counts[r.style] = (counts[r.style] || 0) + 1; });
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const total = rows.length || 1;
+  if (!entries.length) { wrap.innerHTML = '<p style="color:var(--muted);font-size:13px">Sem dados.</p>'; return; }
+  const R = 48, C = 2 * Math.PI * R;
+  let offset = 0;
+  const arcs = entries.map(([st, cnt]) => {
+    const frac = cnt / total;
+    const dash = Math.max(frac * C - 3, 2);
+    const seg = `<circle cx="64" cy="64" r="${R}" fill="none" stroke="${STYLE_COLOR[st]||'#0066cc'}" stroke-width="16" stroke-dasharray="${dash} ${C}" stroke-dashoffset="${-offset}" transform="rotate(-90 64 64)"/>`;
+    offset += frac * C;
+    return seg;
+  }).join('');
+  wrap.innerHTML = `
+    <svg width="128" height="128" viewBox="0 0 128 128" aria-label="Distribuição por estilo">
+      ${arcs}
+      <text x="64" y="62" text-anchor="middle" font-size="18" font-weight="900" fill="var(--text)" class="tnum">${rows.length}</text>
+      <text x="64" y="76" text-anchor="middle" font-size="9" font-weight="700" fill="var(--muted)">TEMPOS</text>
+    </svg>
+    <div class="legend">
+      ${entries.map(([st, cnt]) => `<div class="legend-row"><span><span class="dot" style="background:${STYLE_COLOR[st]||'#0066cc'}"></span>${esc(STYLE_PT[st]||st)}</span><span class="tnum">${Math.round(cnt*100/total)}%</span></div>`).join('')}
+    </div>`;
+}
+
+function renderFiltered() {
+  if (!portalData) return;
+  const q = $('searchInput').value.trim().toLowerCase();
+  const stF = $('styleFilter').value;
+  const aF = $('athleteFilter').value;
+  const rows = [];
+  (portalData.athletes || []).forEach(a => {
+    if (aF && a.id !== aF) return;
+    (a.times || []).forEach(t => {
+      if (kindFilter !== 'all' && t.kind !== kindFilter) return;
+      if (stF && t.style !== stF) return;
+      const hay = `${a.name} ${t.distance} ${STYLE_PT[t.style]||t.style} ${t.title||''} ${t.date||''}`.toLowerCase();
+      if (q && !hay.includes(q)) return;
+      rows.push({ athleteId: a.id, athleteName: a.name, ...t, _ms: parseMs(t.time) || 9e12, _dms: parseDateMs(t.date) });
+    });
+  });
+
+  // Compute PBs per (athleteId, style, distance)
+  const pbMap = new Map();
+  rows.forEach(r => {
+    const k = `${r.athleteId}|${r.style}|${parseMeters(r.distance) || r.distance}`;
+    const prev = pbMap.get(k);
+    if (!prev || r._ms < prev._ms) pbMap.set(k, r);
+  });
+  const pbs = [...pbMap.values()].sort((a, b) => a._ms - b._ms);
+  $('pbCount').textContent = `${pbs.length} recordes`;
+  $('pbGrid').innerHTML = pbs.length ? pbs.slice(0, 24).map(r => `
+    <div class="pb-card">
+      <div class="pb-head">
+        <span style="color:${STYLE_COLOR[r.style]||'var(--primary)'}">${esc(r.distance)} ${esc(STYLE_PT[r.style]||r.style)}</span>
+        <span class="badge ${r.kind==='race'?'badge-race':'badge-train'}">${r.kind==='race'?'Prova':'Treino'}</span>
+      </div>
+      <div style="font-weight:800;font-size:14px">${esc(r.athleteName)}</div>
+      <div class="pb-time tnum">${esc(r.time)}</div>
+      <div class="pb-meta"><span>${esc(r.date||'')}</span><span class="tnum">${esc(pace100(r.time, r.distance))}</span></div>
+    </div>`).join('') : '<p style="color:var(--muted);font-size:13px">Nenhum recorde para os filtros selecionados.</p>';
+
+  rows.sort((a, b) => b._dms - a._dms || a._ms - b._ms);
+  $('rowCount').textContent = `${rows.length} registos`;
+  $('timesBody').innerHTML = rows.length ? rows.slice(0, 300).map(r => `
+    <tr>
+      <th>${esc(r.athleteName)}</th>
+      <td data-label="Prova"><strong style="color:${STYLE_COLOR[r.style]||'var(--primary)'}">${esc(r.distance)} ${esc(STYLE_PT[r.style]||r.style)}</strong></td>
+      <td data-label="Tipo"><span class="badge ${r.kind==='race'?'badge-race':'badge-train'}">${r.kind==='race'?'Prova':'Treino'}</span></td>
+      <td data-label="Tempo" class="time-cell tnum">${esc(r.time)}<span class="pace-sub">${esc(pace100(r.time, r.distance))}</span></td>
+      <td data-label="Data" class="tnum">${esc(r.date||'—')}</td>
+      <td data-label="Nota">${esc(r.title || r.comment || '—')}</td>
+    </tr>`).join('') : '<tr><td colspan="6" style="color:var(--muted)">Sem tempos encontrados.</td></tr>';
+}
+
+$('kindChips').querySelectorAll('.chip').forEach(btn => {
+  btn.onclick = () => {
+    kindFilter = btn.dataset.kind;
+    $('kindChips').querySelectorAll('.chip').forEach(b => b.classList.toggle('active', b === btn));
+    renderFiltered();
+  };
+});
+$('searchInput').addEventListener('input', renderFiltered);
+$('styleFilter').addEventListener('change', renderFiltered);
+$('athleteFilter').addEventListener('change', renderFiltered);
+
+if (!teamId) {
+  $('noLink').classList.remove('hidden');
+} else {
+  loadData();
+}
+</script>
+</body>
+</html>

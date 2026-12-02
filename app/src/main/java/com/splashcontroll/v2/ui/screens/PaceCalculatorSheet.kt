@@ -23,7 +23,8 @@ import com.splashcontroll.v2.data.computePacePer100mMillis
 import com.splashcontroll.v2.data.formatMillisToSwimTime
 import com.splashcontroll.v2.data.parseSwimTimeMillis
 import com.splashcontroll.v2.ui.components.SplashCard
-import com.splashcontroll.v2.ui.components.SplashTextField
+import com.splashcontroll.v2.ui.components.SplashModalSheet
+import com.splashcontroll.v2.ui.components.SplashSwimTimeField
 import com.splashcontroll.v2.ui.components.TabularTimeText
 import com.splashcontroll.v2.ui.theme.SplashTheme
 
@@ -47,18 +48,7 @@ fun PaceCalculatorSheet(
         else emptyList()
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = SplashTheme.colors.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
+    SplashModalSheet(onDismiss = onDismiss) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -90,11 +80,10 @@ fun PaceCalculatorSheet(
                 }
             }
 
-            SplashTextField(
+            SplashSwimTimeField(
                 value = targetTimeInput,
                 onValueChange = { targetTimeInput = it },
-                label = "Tempo objetivo (ex: 1:02.50 ou 28.40)",
-                keyboardType = KeyboardType.Text
+                label = "Tempo objetivo (min:seg.cc)"
             )
 
             if (pace100 != null) {
@@ -156,12 +145,11 @@ fun PaceCalculatorSheet(
                 }
             } else {
                 Text(
-                    "Formato esperado: MM:SS.cc (ex: 2:15.40) ou SS.cc (ex: 29.85).",
+                    "Introduz só números (ex: 21000 → 2:10.00).",
                     style = MaterialTheme.typography.bodyMedium,
                     color = SplashTheme.colors.textMuted
                 )
             }
-        }
     }
 }
 

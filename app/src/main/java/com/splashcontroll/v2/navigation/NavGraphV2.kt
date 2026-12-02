@@ -1,6 +1,12 @@
 package com.splashcontroll.v2.navigation
 
 import android.net.Uri
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -12,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -63,7 +70,7 @@ fun NavGraphV2() {
     var showGroupsInAthletesTab by rememberSaveable { mutableStateOf(false) }
     var showPaceCalculator by remember { mutableStateOf(false) }
 
-    AppUpdateAutoCheckerV2()
+    AppUpdateAutoCheckerV2(suppressPopup = uiState.isAnyTimerRunning)
 
     if (showPaceCalculator) {
         PaceCalculatorSheet(
@@ -72,7 +79,20 @@ fun NavGraphV2() {
         )
     }
 
-    NavHost(navController = navController, startDestination = RoutesV2.SPLASH) {
+    // Solid theme background + smooth horizontal slide transitions (eliminates white flash completely!)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SplashTheme.colors.background)
+    ) {
+        NavHost(
+            navController = navController,
+            startDestination = RoutesV2.SPLASH,
+            enterTransition = { slideInHorizontally(animationSpec = tween(220)) { fullWidth -> fullWidth } },
+            exitTransition = { slideOutHorizontally(animationSpec = tween(220)) { fullWidth -> -fullWidth / 3 } },
+            popEnterTransition = { slideInHorizontally(animationSpec = tween(220)) { fullWidth -> -fullWidth / 3 } },
+            popExitTransition = { slideOutHorizontally(animationSpec = tween(220)) { fullWidth -> fullWidth } }
+        ) {
         composable(RoutesV2.SPLASH) {
             SplashV2Screen(
                 onFinished = {
@@ -258,17 +278,26 @@ fun NavGraphV2() {
                     ) {
                         val navItems = listOf(
                             Triple(0, "Início", Icons.Default.Home),
-                            Triple(1, "Calendário", Icons.Default.CalendarMonth),
-                            Triple(2, "Cronómetro", Icons.Default.Timer),
+                            Triple(1, "Agenda", Icons.Default.CalendarMonth),
+                            Triple(2, "Crono", Icons.Default.Timer),
                             Triple(3, "Equipa", Icons.Default.Groups),
-                            Triple(4, "Definições", Icons.Default.Settings)
+                            Triple(4, "Mais", Icons.Default.Settings)
                         )
                         navItems.forEach { (idx, label, icon) ->
                             NavigationBarItem(
                                 selected = selectedTab == idx,
                                 onClick = { selectedTab = idx },
                                 icon = { Icon(icon, contentDescription = label) },
-                                label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) },
+                                label = {
+                                    Text(
+                                        text = label,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = SplashTheme.colors.brandPrimary,
                                     selectedTextColor = SplashTheme.colors.brandPrimary,
@@ -284,6 +313,7 @@ fun NavGraphV2() {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .background(SplashTheme.colors.background)
                         .padding(innerPadding)
                 ) {
                     if (uiState.isInitialLoading) {
@@ -291,7 +321,16 @@ fun NavGraphV2() {
                             CircularProgressIndicator(color = SplashTheme.colors.brandPrimary)
                         }
                     } else {
-                        when (selectedTab) {
+                        AnimatedContent(
+                            targetState = selectedTab,
+                            transitionSpec = {
+                                val forward = targetState >= initialState
+                                slideInHorizontally(animationSpec = tween(200)) { w -> if (forward) w / 4 else -w / 4 } togetherWith
+                                    slideOutHorizontally(animationSpec = tween(200)) { w -> if (forward) -w / 4 else w / 4 }
+                            },
+                            label = "tabSlide"
+                        ) { tab ->
+                            when (tab) {
                             0 -> DashboardTabV2(
                                 uiState = uiState,
                                 isCoach = isCoach,
@@ -377,10 +416,12 @@ fun NavGraphV2() {
                                     navController.navigate(RoutesV2.LOGIN) { popUpTo(0) { inclusive = true } }
                                 }
                             )
+                            }
                         }
                     }
                 }
             }
         }
+    }
     }
 }
